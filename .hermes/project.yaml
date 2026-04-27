@@ -1,0 +1,37 @@
+created_at: '2026-04-27T00:32:01.167846+00:00'
+directive: "Build a web tool: Debank replica\n\nBuild a snap webapp that replicates\
+  \ DeBank's most valuable features for active DeFi users, with a novel twist.\r\n\
+  Core requirements:\r\nRead-only wallet connection \u2014 accept any EVM address\
+  \ (or ENS) without requiring signatures or private keys\r\nUnified multi-chain net\
+  \ worth view across major EVM chains (Ethereum, Arbitrum, Base, Optimism, Polygon,\
+  \ BNB Chain) with a single USD total and historical balance chart\r\nDeep DeFi position\
+  \ decoding \u2014 don't just show token balances; surface lending positions (Aave,\
+  \ Compound), LP positions (Uniswap v3 ranges, Curve), staked/locked assets, and\
+  \ vesting schedules with accurate USD valuations\r\nWallet-watching feed \u2014\
+  \ let users follow any address and see a real-time transaction stream with human-readable\
+  \ decoding (\"Swapped 2.5 ETH for 8,400 USDC on Uniswap\" not raw calldata)\r\n\
+  Token approval scanner with one-click revoke links and risk flags for stale or unlimited\
+  \ approvals\r\nScam/spam token filtering so airdropped junk doesn't pollute the\
+  \ portfolio view\r\nNovel differentiators to explore (pick 1\u20132 to lead with):\r\
+  \nStrategy attribution \u2014 auto-classify a wallet's positions into strategies\
+  \ (e.g., \"delta-neutral yield,\" \"ETH leveraged long,\" \"stablecoin farming\"\
+  ) and show strategy-level P&L rather than per-token\r\nWhale playbook detection\
+  \ \u2014 when a followed wallet enters a position, show what similar wallets did\
+  \ next historically (did they hold, exit, leverage up?)\r\nRisk surface visualization\
+  \ \u2014 a single view showing liquidation distances, protocol concentration, oracle\
+  \ dependencies, and counterparty exposure across the whole portfolio\r\nComparative\
+  \ benchmarking \u2014 show how a wallet's returns compare to passive ETH-hold or\
+  \ a basket of top-100 wallets, not just absolute USD\r\nStack preferences: lightweight,\
+  \ fast-loading, mobile-first. Use public RPCs and free-tier data sources where possible\
+  \ (Alchemy, DefiLlama, Etherscan). Prioritize one killer view over feature breadth.\r\
+  \nTarget user: active DeFi participant with positions across 5+ protocols who currently\
+  \ uses DeBank but wants [novel feature] that DeBank doesn't offer well.\r\nOutput\
+  \ a product spec with: core user flows, data sources/APIs, the single most defensible\
+  \ differentiator, and a v0 scope that one developer could ship in 2 weeks\n\nRequirements:\n\
+  - Single-page web tool, self-contained HTML/CSS/JS\n- No external database or auth\
+  \ required\n- Must work as a static file served at a path URL\n- Include clear usage\
+  \ instructions on the page"
+name: Debank replica
+phase: CREATED
+project_id: 01KQ65KA46KY7C9V6W3BF8TB1E
+requestor_email: paul@dolan.ie

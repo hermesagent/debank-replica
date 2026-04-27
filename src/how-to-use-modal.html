@@ -1,0 +1,998 @@
+<!--
+  ============================================================
+  HOW TO USE — In-Page Help Modal
+  ============================================================
+  Drop this entire block into index.html.
+  Includes:
+    • A persistent "?" help button (fixed bottom-right, mobile-safe)
+    • A full-screen modal with 5 accordion sections
+    • Inline CSS  (add to <style> or merge with main stylesheet)
+    • Inline JS   (add to <script> or merge with main script)
+    • Zero external dependencies
+    • WCAG AA contrast, keyboard-accessible, screen-reader friendly
+    • Mobile-first at 375px; scales gracefully to desktop
+  ============================================================
+-->
+
+<!-- ─── HELP TRIGGER BUTTON (persistent, always visible) ─────────────── -->
+<button
+  id="helpBtn"
+  class="help-fab"
+  aria-label="Open How to Use guide"
+  title="How to Use"
+>
+  <span aria-hidden="true">?</span>
+</button>
+
+<!-- ─── HOW TO USE MODAL ──────────────────────────────────────────────── -->
+<div
+  id="helpModal"
+  class="help-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="helpModalTitle"
+  hidden
+>
+  <!-- Backdrop -->
+  <div class="help-backdrop" id="helpBackdrop"></div>
+
+  <!-- Panel -->
+  <div class="help-panel" role="document">
+
+    <!-- Header -->
+    <div class="help-header">
+      <h2 id="helpModalTitle" class="help-title">
+        <span class="help-title-icon" aria-hidden="true">📖</span>
+        How to Use This Tool
+      </h2>
+      <button
+        class="help-close"
+        id="helpClose"
+        aria-label="Close How to Use guide"
+      >✕</button>
+    </div>
+
+    <!-- Intro -->
+    <p class="help-intro">
+      This is a <strong>read-only</strong> wallet viewer — you never need to
+      connect a wallet, sign anything, or share a private key.
+      Just paste any public wallet address and explore.
+    </p>
+
+    <!-- ── ACCORDION ─────────────────────────────────────────────────── -->
+    <div class="help-accordion" id="helpAccordion">
+
+      <!-- ── SECTION 1: Entering an address ────────────────────────── -->
+      <div class="help-item">
+        <button
+          class="help-item-btn"
+          aria-expanded="true"
+          aria-controls="help-s1"
+          id="help-s1-btn"
+        >
+          <span class="help-item-num" aria-hidden="true">1</span>
+          <span class="help-item-label">Entering a Wallet Address or ENS Name</span>
+          <span class="help-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div
+          class="help-item-body"
+          id="help-s1"
+          role="region"
+          aria-labelledby="help-s1-btn"
+        >
+          <p>
+            At the top of the page you'll see a search bar that says
+            <em>"Enter wallet address or ENS name"</em>.
+            You can type or paste either:
+          </p>
+          <ul>
+            <li>
+              <strong>A wallet address</strong> — a long string starting with
+              <code>0x</code>, like <code>0xd8dA6BF2...30</code>.
+              You can find your own address in MetaMask, Coinbase Wallet, or
+              any other crypto wallet app.
+            </li>
+            <li>
+              <strong>An ENS name</strong> — a human-readable name ending in
+              <code>.eth</code>, like <code>vitalik.eth</code>.
+              The tool automatically converts it to the full address for you.
+            </li>
+          </ul>
+          <p>
+            Once you press <kbd>Enter</kbd> or tap the
+            <strong>Search</strong> button, the tool loads the portfolio.
+            This usually takes about 5 seconds.
+          </p>
+          <div class="help-tip">
+            <span class="help-tip-icon" aria-hidden="true">🔒</span>
+            <span>
+              <strong>You are always in read-only mode.</strong>
+              This tool can only view public blockchain data —
+              it never requests a password, seed phrase, or signature.
+            </span>
+          </div>
+          <p>
+            Recently searched addresses are saved in your browser so you can
+            quickly switch between wallets you've looked up before.
+            They appear as chips below the search bar.
+          </p>
+        </div>
+      </div>
+
+      <!-- ── SECTION 2: What each panel shows ──────────────────────── -->
+      <div class="help-item">
+        <button
+          class="help-item-btn"
+          aria-expanded="false"
+          aria-controls="help-s2"
+          id="help-s2-btn"
+        >
+          <span class="help-item-num" aria-hidden="true">2</span>
+          <span class="help-item-label">What Each Panel Shows</span>
+          <span class="help-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div
+          class="help-item-body help-item-body--collapsed"
+          id="help-s2"
+          role="region"
+          aria-labelledby="help-s2-btn"
+        >
+          <p>
+            After the wallet loads, you'll see several sections.
+            Here's what each one means:
+          </p>
+
+          <div class="help-panel-list">
+
+            <div class="help-panel-item">
+              <div class="help-panel-icon" aria-hidden="true">💰</div>
+              <div>
+                <strong>Net Worth</strong>
+                <p>
+                  The total dollar value of everything in the wallet — tokens,
+                  DeFi positions, staked assets — added up across all supported
+                  blockchains (Ethereum, Arbitrum, Base, Optimism, Polygon,
+                  BNB Chain). The headline number at the very top is the
+                  grand total. Below it you'll see a breakdown per chain so
+                  you can see where the money is held.
+                </p>
+              </div>
+            </div>
+
+            <div class="help-panel-item">
+              <div class="help-panel-icon" aria-hidden="true">🏦</div>
+              <div>
+                <strong>DeFi Positions</strong>
+                <p>
+                  Shows money the wallet has actively put to work in DeFi
+                  protocols — for example, crypto lent out on Aave, liquidity
+                  added to Uniswap, or ETH staked with Lido.
+                  Each position shows the protocol name, the assets involved,
+                  the current dollar value, and key details like
+                  interest rates or unlock dates.
+                </p>
+                <p>
+                  Tap any position card to see the full breakdown or jump
+                  directly to the protocol's own website.
+                </p>
+              </div>
+            </div>
+
+            <div class="help-panel-item">
+              <div class="help-panel-icon" aria-hidden="true">⚠️</div>
+              <div>
+                <strong>Risk Surface</strong>
+                <p>
+                  A summary of the biggest financial risks in the portfolio
+                  at a glance. See the next section for a full explanation
+                  of every score shown here.
+                </p>
+              </div>
+            </div>
+
+            <div class="help-panel-item">
+              <div class="help-panel-icon" aria-hidden="true">📋</div>
+              <div>
+                <strong>Activity Feed</strong>
+                <p>
+                  The last 10 transactions made by this wallet, written in
+                  plain English — for example
+                  <em>"Swapped 2.5 ETH for 8,400 USDC on Uniswap"</em>.
+                  Green entries are money coming in; red entries are money
+                  going out; blue entries are DeFi interactions like swaps
+                  and deposits.
+                  Tap any entry to open the full transaction on the blockchain
+                  explorer.
+                </p>
+              </div>
+            </div>
+
+            <div class="help-panel-item">
+              <div class="help-panel-icon" aria-hidden="true">🔑</div>
+              <div>
+                <strong>Approvals</strong>
+                <p>
+                  A list of every app that this wallet has given permission to
+                  spend its tokens. Some of these permissions may be risky.
+                  See section 4 below for how to read and act on this list.
+                </p>
+              </div>
+            </div>
+
+          </div>
+
+          <div class="help-tip">
+            <span class="help-tip-icon" aria-hidden="true">📱</span>
+            <span>
+              On mobile, switch between panels using the tab bar at the
+              bottom of the screen. On desktop, the tabs appear at the top.
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── SECTION 3: Risk Surface scores ────────────────────────── -->
+      <div class="help-item">
+        <button
+          class="help-item-btn"
+          aria-expanded="false"
+          aria-controls="help-s3"
+          id="help-s3-btn"
+        >
+          <span class="help-item-num" aria-hidden="true">3</span>
+          <span class="help-item-label">Understanding Risk Surface Scores</span>
+          <span class="help-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div
+          class="help-item-body help-item-body--collapsed"
+          id="help-s3"
+          role="region"
+          aria-labelledby="help-s3-btn"
+        >
+          <p>
+            The <strong>Risk Surface</strong> panel uses colour-coded meters
+            and badges to flag the most common ways a DeFi portfolio can lose
+            value. Here's what each indicator means and what you might do
+            about it:
+          </p>
+
+          <div class="help-risk-grid">
+
+            <div class="help-risk-item">
+              <div class="help-risk-label">
+                <span class="badge badge--metric" aria-label="Metric">📏</span>
+                Liquidation Distance
+              </div>
+              <p>
+                When you borrow crypto using other crypto as collateral (for
+                example, on Aave or Compound), you can be
+                <em>liquidated</em> — meaning your collateral is automatically
+                sold — if its value drops too far.
+                The <strong>liquidation distance</strong> meter shows how far
+                the price would have to fall before that happens.
+              </p>
+              <div class="help-risk-colors">
+                <span class="badge badge--green">🟢 Safe</span>
+                <span>More than 30% buffer — no immediate action needed.</span>
+              </div>
+              <div class="help-risk-colors">
+                <span class="badge badge--amber">🟡 Warning</span>
+                <span>10–30% buffer — consider adding more collateral or
+                  repaying some debt.</span>
+              </div>
+              <div class="help-risk-colors">
+                <span class="badge badge--red">🔴 Danger</span>
+                <span>Under 10% buffer — act quickly: add collateral or
+                  repay debt to avoid liquidation.</span>
+              </div>
+            </div>
+
+            <div class="help-risk-item">
+              <div class="help-risk-label">
+                <span class="badge badge--metric" aria-label="Metric">🍩</span>
+                Protocol Concentration
+              </div>
+              <p>
+                Shows how much of the total portfolio is held in each DeFi
+                protocol. If most of your money is in one place, a single
+                hack or failure there could hurt the whole portfolio.
+              </p>
+              <div class="help-risk-colors">
+                <span class="badge badge--green">🟢 Balanced</span>
+                <span>No single protocol holds more than 40% — good
+                  diversification.</span>
+              </div>
+              <div class="help-risk-colors">
+                <span class="badge badge--amber">🟡 Concentrated</span>
+                <span>40–60% in one protocol — consider spreading positions
+                  across additional protocols.</span>
+              </div>
+              <div class="help-risk-colors">
+                <span class="badge badge--red">🔴 High Concentration</span>
+                <span>Over 60% in one protocol — significant exposure if that
+                  protocol has an issue.</span>
+              </div>
+            </div>
+
+            <div class="help-risk-item">
+              <div class="help-risk-label">
+                <span class="badge badge--metric" aria-label="Metric">🔮</span>
+                Oracle Risk
+              </div>
+              <p>
+                DeFi protocols use <em>oracles</em> — external price feeds —
+                to decide when to liquidate positions or calculate interest.
+                If a price feed gives a wrong number (even briefly), positions
+                can be incorrectly liquidated.
+                An orange <strong>"Oracle Risk"</strong> badge means the
+                protocol relies on a price feed that has had past issues or
+                is less battle-tested.
+              </p>
+              <p>
+                <strong>What to do:</strong> If you see this badge, research
+                the specific protocol's oracle setup before increasing your
+                position size.
+              </p>
+            </div>
+
+            <div class="help-risk-item">
+              <div class="help-risk-label">
+                <span class="badge badge--metric" aria-label="Metric">🤝</span>
+                Counterparty / Smart-Contract Risk
+              </div>
+              <p>
+                Every DeFi protocol runs on code (smart contracts). If that
+                code has bugs, funds can be lost.
+                This flag shows whether the protocol has been independently
+                audited (reviewed for security) and how long it has been
+                running without an incident.
+              </p>
+              <p>
+                <strong>What to do:</strong> Treat unaudited or newer protocols
+                with extra caution and consider whether the yield justifies
+                the risk.
+              </p>
+            </div>
+
+          </div>
+
+          <div class="help-tip">
+            <span class="help-tip-icon" aria-hidden="true">💡</span>
+            <span>
+              You can tap the <strong>?</strong> icon next to any score
+              for a one-sentence reminder of what it means, right inside
+              the panel — no need to come back here.
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── SECTION 4: Approval scanner & revoke ───────────────────── -->
+      <div class="help-item">
+        <button
+          class="help-item-btn"
+          aria-expanded="false"
+          aria-controls="help-s4"
+          id="help-s4-btn"
+        >
+          <span class="help-item-num" aria-hidden="true">4</span>
+          <span class="help-item-label">Using the Approval Scanner &amp; Revoking Access</span>
+          <span class="help-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div
+          class="help-item-body help-item-body--collapsed"
+          id="help-s4"
+          role="region"
+          aria-labelledby="help-s4-btn"
+        >
+          <p>
+            Every time you use a DeFi app — swapping tokens, providing
+            liquidity, or buying an NFT — your wallet gives that app
+            <em>permission</em> to spend specific tokens on your behalf.
+            These permissions are called <strong>approvals</strong>.
+            They stay active until you cancel them, which means an old app
+            you no longer use could still have access to your tokens.
+          </p>
+
+          <h3 class="help-subheading">Reading the Approvals List</h3>
+          <p>Each row in the list shows:</p>
+          <ul>
+            <li><strong>Token</strong> — which token the app has permission to spend.</li>
+            <li><strong>App / Spender</strong> — the name (or address) of the app that has permission.</li>
+            <li><strong>Amount</strong> — how much it's allowed to spend. <span class="badge badge--red-inline">Unlimited</span> means no cap at all.</li>
+            <li><strong>Age</strong> — how long ago you granted this permission.</li>
+          </ul>
+
+          <h3 class="help-subheading">Risk Badges</h3>
+          <div class="help-badge-list">
+            <div class="help-badge-row">
+              <span class="badge badge--red-inline">Unlimited</span>
+              <span>
+                The app can spend <em>all</em> of that token with no limit.
+                This is the riskiest kind of approval — revoke it unless you
+                are actively using the app.
+              </span>
+            </div>
+            <div class="help-badge-row">
+              <span class="badge badge--amber-inline">Stale</span>
+              <span>
+                This approval was granted more than 90 days ago and may be
+                for an app you've forgotten about or no longer trust.
+                Consider revoking it.
+              </span>
+            </div>
+            <div class="help-badge-row">
+              <span class="badge badge--gray-inline">Unknown Spender</span>
+              <span>
+                The app address isn't publicly recognised. Be cautious —
+                this could be a legitimate new app, or it could be a scam.
+              </span>
+            </div>
+          </div>
+
+          <h3 class="help-subheading">How to Revoke an Approval</h3>
+          <ol>
+            <li>Find the row you want to cancel in the Approvals tab.</li>
+            <li>
+              Tap the <strong>Revoke</strong> button on that row.
+              This opens <strong>Revoke.cash</strong> — a trusted,
+              free security tool — in a new tab, with that approval
+              already selected for you.
+            </li>
+            <li>
+              On Revoke.cash, connect your wallet (you'll need to do this
+              there — this tool is read-only and cannot submit transactions
+              on your behalf).
+            </li>
+            <li>
+              Confirm the revocation transaction in your wallet.
+              It costs a small gas fee.
+            </li>
+          </ol>
+
+          <div class="help-tip">
+            <span class="help-tip-icon" aria-hidden="true">ℹ️</span>
+            <span>
+              Revoking an approval does <strong>not</strong> affect any funds
+              already in the app — it only removes the app's future spending
+              permission. You can always re-approve later if you want to use
+              the app again.
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── SECTION 5: Spam filtering ─────────────────────────────── -->
+      <div class="help-item">
+        <button
+          class="help-item-btn"
+          aria-expanded="false"
+          aria-controls="help-s5"
+          id="help-s5-btn"
+        >
+          <span class="help-item-num" aria-hidden="true">5</span>
+          <span class="help-item-label">Spam Token Filtering &amp; Auditing Hidden Tokens</span>
+          <span class="help-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div
+          class="help-item-body help-item-body--collapsed"
+          id="help-s5"
+          role="region"
+          aria-labelledby="help-s5-btn"
+        >
+          <p>
+            Scammers regularly send worthless or fake tokens to random wallets
+            hoping you'll visit their website to "claim" a reward — which is
+            actually a trap to steal your real tokens. These are called
+            <strong>spam</strong> or <strong>airdrop scam</strong> tokens.
+          </p>
+
+          <h3 class="help-subheading">What the Filter Does Automatically</h3>
+          <p>
+            The tool cross-checks every token in the wallet against a known
+            spam blocklist. Tokens that match are:
+          </p>
+          <ul>
+            <li>Hidden from the main portfolio view.</li>
+            <li>Excluded from the net-worth total so they don't inflate your balance.</li>
+          </ul>
+          <p>
+            Legitimate small or new tokens that have real trading activity
+            are <em>not</em> filtered — only tokens with known scam
+            characteristics are removed.
+          </p>
+
+          <h3 class="help-subheading">Seeing How Many Tokens Were Hidden</h3>
+          <p>
+            You'll see a small notice near your token list that says something
+            like <strong>"12 spam tokens hidden"</strong>. This tells you the
+            filter is active and how many tokens it caught.
+          </p>
+
+          <h3 class="help-subheading">Reviewing the Hidden Tokens</h3>
+          <p>
+            If you want to see exactly which tokens were filtered — for
+            example, to check that a real token wasn't accidentally removed —
+            tap the <strong>"Show hidden tokens"</strong> link next to the
+            notice. A list of every filtered token will appear, showing the
+            token name, amount, and the reason it was flagged.
+          </p>
+          <p>
+            You can review this list at any time and tap
+            <strong>"Show hidden tokens"</strong> again to collapse it.
+          </p>
+
+          <div class="help-tip">
+            <span class="help-tip-icon" aria-hidden="true">🚫</span>
+            <span>
+              <strong>Never visit a website shown on a spam token</strong>,
+              even if it promises free money. These sites are designed to
+              steal the real tokens in your wallet.
+            </span>
+          </div>
+        </div>
+      </div>
+      <!-- ── END ACCORDION ─────────────────────────────────────────── -->
+
+    </div><!-- /help-accordion -->
+
+    <!-- Footer -->
+    <div class="help-footer">
+      <p>
+        All data shown is public blockchain information — nothing private
+        is accessed or stored. Your wallet address is only saved in
+        <em>your own browser</em> for convenience.
+      </p>
+      <button class="help-close-btn" id="helpCloseBtn">Got it, close</button>
+    </div>
+
+  </div><!-- /help-panel -->
+</div><!-- /help-modal -->
+
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     STYLES  — add inside <style> in index.html
+     ═══════════════════════════════════════════════════════════════════════ -->
+<style>
+/* ── Variables ──────────────────────────────────────────────────────────── */
+:root {
+  --help-green:  #22c55e;
+  --help-amber:  #f59e0b;
+  --help-red:    #ef4444;
+  --help-blue:   #3b82f6;
+  --help-gray:   #6b7280;
+  --help-bg:     #0f172a;   /* dark navy background */
+  --help-surface:#1e293b;   /* card / panel surface */
+  --help-border: #334155;
+  --help-text:   #f1f5f9;
+  --help-muted:  #94a3b8;
+  --help-radius: 12px;
+}
+
+/* ── Floating "?" button ────────────────────────────────────────────────── */
+.help-fab {
+  position: fixed;
+  bottom: 80px;   /* sits above the mobile tab bar */
+  right: 16px;
+  z-index: 900;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--help-blue);
+  color: #fff;
+  border: none;
+  font-size: 22px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0,0,0,.45);
+  transition: transform .15s ease, background .15s ease;
+}
+.help-fab:hover,
+.help-fab:focus-visible {
+  background: #2563eb;
+  transform: scale(1.08);
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+/* ── Modal overlay ──────────────────────────────────────────────────────── */
+.help-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;   /* sheet slides up from bottom on mobile */
+}
+.help-modal[hidden] { display: none; }
+
+.help-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,.65);
+  cursor: pointer;
+}
+
+/* ── Panel ──────────────────────────────────────────────────────────────── */
+.help-panel {
+  position: relative;
+  z-index: 1;
+  background: var(--help-surface);
+  color: var(--help-text);
+  border-radius: var(--help-radius) var(--help-radius) 0 0;
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  max-height: 90vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 24px;
+  /* Sheet handle decoration */
+  border-top: 3px solid var(--help-border);
+}
+
+/* desktop: centered modal */
+@media (min-width: 768px) {
+  .help-modal { align-items: center; }
+  .help-panel {
+    border-radius: var(--help-radius);
+    max-height: 85vh;
+    box-shadow: 0 24px 64px rgba(0,0,0,.6);
+  }
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+.help-header {
+  position: sticky;
+  top: 0;
+  background: var(--help-surface);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--help-border);
+}
+.help-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.help-title-icon { font-size: 20px; }
+
+.help-close {
+  background: transparent;
+  border: none;
+  color: var(--help-muted);
+  font-size: 20px;
+  cursor: pointer;
+  padding: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  transition: color .15s, background .15s;
+}
+.help-close:hover,
+.help-close:focus-visible {
+  color: var(--help-text);
+  background: var(--help-border);
+  outline: 2px solid var(--help-blue);
+}
+
+/* ── Intro ───────────────────────────────────────────────────────────────── */
+.help-intro {
+  margin: 12px 16px 4px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--help-muted);
+  background: rgba(59,130,246,.08);
+  border-left: 3px solid var(--help-blue);
+  padding: 10px 12px;
+  border-radius: 0 6px 6px 0;
+}
+
+/* ── Accordion ───────────────────────────────────────────────────────────── */
+.help-accordion {
+  padding: 8px 0;
+}
+.help-item {
+  border-bottom: 1px solid var(--help-border);
+}
+.help-item:last-child { border-bottom: none; }
+
+.help-item-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--help-text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  min-height: 44px;
+  transition: background .15s;
+}
+.help-item-btn:hover,
+.help-item-btn:focus-visible {
+  background: rgba(255,255,255,.04);
+  outline: none;
+}
+.help-item-btn:focus-visible {
+  outline: 2px solid var(--help-blue);
+  outline-offset: -2px;
+}
+
+.help-item-num {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--help-blue);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.help-item-label { flex: 1; }
+.help-chevron {
+  flex-shrink: 0;
+  font-size: 18px;
+  transition: transform .2s;
+  color: var(--help-muted);
+}
+.help-item-btn[aria-expanded="true"] .help-chevron {
+  transform: rotate(180deg);
+}
+
+.help-item-body {
+  padding: 4px 16px 16px 52px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--help-muted);
+  overflow: hidden;
+  transition: max-height .25s ease;
+}
+/* collapsed state is toggled via JS — using a class for simplicity */
+.help-item-body--collapsed {
+  display: none;
+}
+
+.help-item-body p  { margin: 8px 0; }
+.help-item-body ul,
+.help-item-body ol { margin: 8px 0 8px 20px; padding: 0; }
+.help-item-body li { margin-bottom: 6px; }
+.help-item-body strong { color: var(--help-text); }
+.help-item-body code {
+  background: rgba(255,255,255,.08);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-family: monospace;
+}
+.help-item-body kbd {
+  background: var(--help-border);
+  border: 1px solid #475569;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 12px;
+  font-family: monospace;
+}
+
+/* ── Tip callouts ────────────────────────────────────────────────────────── */
+.help-tip {
+  display: flex;
+  gap: 10px;
+  background: rgba(245,158,11,.08);
+  border-left: 3px solid var(--help-amber);
+  border-radius: 0 6px 6px 0;
+  padding: 10px 12px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--help-muted);
+}
+.help-tip-icon { font-size: 16px; flex-shrink: 0; }
+
+/* ── Panel-list (section 2) ──────────────────────────────────────────────── */
+.help-panel-list { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+.help-panel-item {
+  display: flex;
+  gap: 12px;
+  background: rgba(255,255,255,.03);
+  border: 1px solid var(--help-border);
+  border-radius: 8px;
+  padding: 12px;
+}
+.help-panel-icon { font-size: 22px; flex-shrink: 0; margin-top: 2px; }
+.help-panel-item p { margin: 4px 0 0; }
+
+/* ── Risk grid (section 3) ───────────────────────────────────────────────── */
+.help-risk-grid { display: flex; flex-direction: column; gap: 16px; margin-top: 8px; }
+.help-risk-item {
+  background: rgba(255,255,255,.03);
+  border: 1px solid var(--help-border);
+  border-radius: 8px;
+  padding: 12px;
+}
+.help-risk-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--help-text);
+  margin-bottom: 8px;
+}
+.help-risk-colors {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+/* ── Badges ──────────────────────────────────────────────────────────────── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.badge--metric    { background: rgba(59,130,246,.15); color: #93c5fd; }
+.badge--green     { background: rgba(34,197,94,.15);  color: var(--help-green); }
+.badge--amber     { background: rgba(245,158,11,.15); color: var(--help-amber); }
+.badge--red       { background: rgba(239,68,68,.15);  color: var(--help-red);   }
+
+/* inline badges used in body text */
+.badge--red-inline    { background: rgba(239,68,68,.15);  color: var(--help-red);   padding: 1px 7px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+.badge--amber-inline  { background: rgba(245,158,11,.15); color: var(--help-amber); padding: 1px 7px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+.badge--gray-inline   { background: rgba(107,114,128,.15);color: #9ca3af;           padding: 1px 7px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+
+/* ── Approvals (section 4) ───────────────────────────────────────────────── */
+.help-subheading {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--help-text);
+  margin: 16px 0 6px;
+}
+.help-badge-list  { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.help-badge-row   { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; }
+
+/* ── Footer ──────────────────────────────────────────────────────────────── */
+.help-footer {
+  margin: 12px 16px 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--help-border);
+  font-size: 12px;
+  color: var(--help-muted);
+  text-align: center;
+}
+.help-close-btn {
+  margin-top: 12px;
+  background: var(--help-blue);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 28px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 44px;
+  transition: background .15s;
+}
+.help-close-btn:hover,
+.help-close-btn:focus-visible {
+  background: #2563eb;
+  outline: 3px solid #93c5fd;
+}
+</style>
+
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     JAVASCRIPT  — add inside <script> in index.html (or a <script> tag here)
+     ═══════════════════════════════════════════════════════════════════════ -->
+<script>
+(function () {
+  'use strict';
+
+  /* ── Element refs ─────────────────────────────────────────────────── */
+  const modal     = document.getElementById('helpModal');
+  const backdrop  = document.getElementById('helpBackdrop');
+  const openBtn   = document.getElementById('helpBtn');
+  const closeX    = document.getElementById('helpClose');
+  const closeBtn  = document.getElementById('helpCloseBtn');
+  const accordion = document.getElementById('helpAccordion');
+
+  /* ── Open / close ─────────────────────────────────────────────────── */
+  function openModal () {
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    // Return focus to first accordion button
+    const firstBtn = accordion.querySelector('.help-item-btn');
+    if (firstBtn) firstBtn.focus();
+    // Announce to screen readers
+    modal.removeAttribute('aria-hidden');
+  }
+
+  function closeModal () {
+    modal.hidden = true;
+    document.body.style.overflow = '';
+    modal.setAttribute('aria-hidden', 'true');
+    openBtn.focus();
+  }
+
+  openBtn.addEventListener('click', openModal);
+  closeX.addEventListener('click', closeModal);
+  closeBtn.addEventListener('click', closeModal);
+  backdrop.addEventListener('click', closeModal);
+
+  /* Close on Escape key */
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !modal.hidden) closeModal();
+  });
+
+  /* Trap focus inside modal */
+  modal.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    const focusable = Array.from(
+      modal.querySelectorAll(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter(el => !el.disabled && el.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last  = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault(); first.focus();
+    }
+  });
+
+  /* ── Accordion ────────────────────────────────────────────────────── */
+  accordion.addEventListener('click', function (e) {
+    const btn = e.target.closest('.help-item-btn');
+    if (!btn) return;
+
+    const isOpen   = btn.getAttribute('aria-expanded') === 'true';
+    const targetId = btn.getAttribute('aria-controls');
+    const body     = document.getElementById(targetId);
+    if (!body) return;
+
+    /* Allow multiple sections open; toggle this one */
+    btn.setAttribute('aria-expanded', String(!isOpen));
+    body.classList.toggle('help-item-body--collapsed', isOpen);
+  });
+
+  /* ── "How to Use" link from any tab ──────────────────────────────── */
+  /* If developer adds <a href="#" data-open-help> anywhere in the page,
+     it will open this modal automatically. */
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-open-help]')) {
+      e.preventDefault();
+      openModal();
+    }
+  });
+
+})();
+</script>

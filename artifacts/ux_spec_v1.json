@@ -1,0 +1,164 @@
+{
+  "artifact_type": "ux_spec",
+  "version": "1.0",
+  "target_users": [
+    {
+      "name": "Active DeFi Power User",
+      "description": "An experienced DeFi participant with positions spread across 5+ protocols and multiple EVM chains. Uses DeBank daily but frustrated by its lack of risk visualization and strategy-level insights. Comfortable with concepts like liquidation ratios, LP ranges, and token approvals. Checks portfolio on mobile while commuting and on desktop for deeper analysis.",
+      "goals": [
+        "See a single USD net worth number across all chains instantly",
+        "Understand liquidation risk at a glance without manual calculation",
+        "Track followed whale wallets and decode their moves in plain English",
+        "Identify and revoke dangerous token approvals quickly",
+        "Understand protocol concentration risk across the whole portfolio"
+      ],
+      "pain_points": [
+        "DeBank does not show liquidation distance or protocol concentration risk in one view",
+        "Raw transaction hashes are unreadable; needs human-friendly summaries",
+        "Spam/airdrop tokens clutter the portfolio view and distort net worth",
+        "Revoking approvals requires navigating to separate sites (Revoke.cash)",
+        "No single tool surfaces oracle dependencies and counterparty exposure together"
+      ]
+    },
+    {
+      "name": "Crypto-Curious Observer",
+      "description": "A less technical user who wants to monitor a specific wallet (e.g., a DAO treasury, a public figure, or a friend) without connecting their own wallet. Understands basic DeFi but may not know what a liquidation ratio or LP range is. Primarily on mobile. Needs in-page guidance to interpret the data.",
+      "goals": [
+        "Paste any EVM address or ENS name and see what's inside",
+        "Understand portfolio composition without needing DeFi expertise",
+        "Follow transaction activity in plain English",
+        "Feel confident the tool is read-only and safe to use"
+      ],
+      "pain_points": [
+        "Intimidated by raw data and technical jargon",
+        "Unsure whether entering an address is safe (worried about connecting a wallet)",
+        "Needs tooltips and explanations for unfamiliar terms",
+        "Multi-chain complexity is overwhelming without clear aggregation"
+      ]
+    },
+    {
+      "name": "Risk-Conscious Yield Farmer",
+      "description": "A DeFi user focused on yield strategies who actively manages lending positions on Aave/Compound and LP positions on Uniswap v3 and Curve. Obsesses over health factors and liquidation distances. Monitors multiple wallets (own sub-wallets plus competitors). Desktop-primary but checks alerts on mobile.",
+      "goals": [
+        "Monitor health factors and liquidation distances across all lending positions",
+        "See LP position ranges and whether they are in-range or out-of-range",
+        "Identify over-concentration in a single protocol",
+        "Audit token approvals and revoke unlimited ones immediately",
+        "Track vesting schedules and locked asset unlock dates"
+      ],
+      "pain_points": [
+        "Has to visit Aave, Uniswap, and Curve separately to get a full risk picture",
+        "No aggregated view of oracle dependencies across protocols",
+        "Stale unlimited approvals are a security risk discovered too late",
+        "Spam tokens inflate or deflate perceived net worth"
+      ]
+    }
+  ],
+  "key_flows": [
+    {
+      "name": "Address Lookup & Portfolio Load",
+      "steps": [
+        "User lands on the page and sees a prominent search bar with placeholder text 'Enter EVM address or ENS name'",
+        "User types or pastes a 0x address or ENS name (e.g., vitalik.eth) and presses Enter or taps the search button",
+        "App shows a loading skeleton with chain icons animating to indicate multi-chain fetch in progress",
+        "Within 5 seconds on mobile, the portfolio view populates: total USD net worth at the top, per-chain breakdown below",
+        "Spam tokens are silently filtered; a small badge shows '12 spam tokens hidden' with a toggle to reveal them",
+        "User can see the address is read-only via a prominent 'Read-only' badge \u2014 no connection or signature required",
+        "Previously searched addresses are persisted in localStorage and shown as recent lookups on the home screen"
+      ],
+      "notes": "ENS resolution must happen client-side via a public RPC. Loading must degrade gracefully if one chain's API times out \u2014 show partial data with a 'Chain X unavailable' notice rather than blocking. The 5-second target is for above-the-fold content; deeper DeFi positions may lazy-load."
+    },
+    {
+      "name": "Risk Surface Visualization",
+      "steps": [
+        "User taps or clicks the 'Risk' tab (or scrolls to the Risk panel on desktop)",
+        "A visual risk dashboard renders showing: liquidation distance meters for each active lending position, a donut chart of top-3 protocol concentrations with percentage labels, and oracle/counterparty risk flags as colored badges",
+        "Each lending position shows: protocol name, collateral asset, debt asset, current health factor, liquidation price, and distance to liquidation as a percentage",
+        "Protocol concentration donut highlights if any single protocol exceeds 40% of portfolio \u2014 shown in amber; 60%+ in red",
+        "Oracle risk flags appear as inline badges (e.g., 'Chainlink', 'Internal Oracle') with a tooltip explaining the risk",
+        "User can tap any position card to expand details: collateral breakdown, borrow APY, and a direct link to the protocol's UI"
+      ],
+      "notes": "This is the lead differentiator. The visualization must be immediately scannable \u2014 use color (green/amber/red) for health states. Liquidation distance should be shown as both a percentage number and a progress-bar-style meter. Must render correctly on 375px wide screens."
+    },
+    {
+      "name": "Wallet-Watching Feed",
+      "steps": [
+        "User navigates to the 'Feed' or 'Activity' tab",
+        "The last 10 transactions for the loaded address are displayed in reverse chronological order",
+        "Each transaction is rendered as a human-readable card: timestamp, action summary (e.g., 'Swapped 2.5 ETH for 8,400 USDC on Uniswap v3'), USD value at time of tx, and chain icon",
+        "Transaction types are color-coded: green for inflows, red for outflows, blue for DeFi interactions (swaps, deposits, borrows), gray for approvals",
+        "A 'Follow' button (star icon) allows the user to save this address to a watched list stored in localStorage",
+        "Watched addresses appear in a sidebar or bottom sheet with their latest activity summarized",
+        "User can tap any transaction card to expand raw details or open in Etherscan"
+      ],
+      "notes": "Human-readable decoding is critical. Priority decode targets: Uniswap swaps, Aave deposit/borrow/repay, Curve add/remove liquidity, ERC-20 transfers, approval transactions. For unknown protocols, fall back to 'Interacted with [contract address]' rather than showing raw calldata."
+    },
+    {
+      "name": "Token Approval Scanner & Revoke",
+      "steps": [
+        "User taps the 'Approvals' tab",
+        "App fetches and displays all active token approvals for the loaded address grouped by token",
+        "Each approval row shows: token name/logo, approved spender (with ENS resolution if available), approval amount (shows 'Unlimited' in red for max-uint256), date granted, and a risk badge",
+        "Risk flags are applied automatically: 'Unlimited' badge (red) for max-uint256 approvals, 'Stale' badge (amber) for approvals older than 90 days, 'Unknown Spender' badge for unverified contracts",
+        "Each row has a 'Revoke' button that deep-links to Revoke.cash with the token and spender pre-filled",
+        "A summary banner at the top shows total approval count and a risk score (e.g., '3 high-risk approvals found')",
+        "User can filter by risk level: All / High Risk / Stale / Unlimited"
+      ],
+      "notes": "Revoke links must use Revoke.cash deep-link format. Since the tool is read-only, actual revocation happens in the linked external tool \u2014 make this expectation clear with a tooltip or inline note. The scanner should work without requiring the user to connect a wallet."
+    },
+    {
+      "name": "Deep DeFi Position Exploration",
+      "steps": [
+        "In the portfolio view, DeFi positions appear in a dedicated section below raw token balances",
+        "Each protocol is shown as a collapsible card with logo, protocol name, chain, and total USD value",
+        "Lending positions (Aave, Compound) show: supplied assets, borrowed assets, net APY, health factor",
+        "LP positions (Uniswap v3, Curve) show: token pair, price range, in-range/out-of-range status, uncollected fees in USD",
+        "Staked/locked assets (Lido stETH, locked tokens) show: unlock date, current USD value, APY",
+        "Vesting schedules show: total vested, total unvested, next unlock amount and date",
+        "User can tap any position to expand and see full details or navigate to the protocol's UI via a deep link"
+      ],
+      "notes": "At minimum 5 protocols must be decoded: Aave v2/v3, Compound v2/v3, Uniswap v3, Curve, and Lido. Positions that cannot be decoded show a fallback card: 'Position in [protocol] \u2014 details unavailable' with the USD value if determinable."
+    },
+    {
+      "name": "In-Page Onboarding & Help",
+      "steps": [
+        "First-time visitors (no localStorage history) see a brief hero section above the search bar explaining the tool in 2-3 sentences",
+        "A 'How to use' collapsible section below the search bar lists 4-5 bullet points covering: entering an address, what each tab shows, what read-only means, and how to revoke approvals",
+        "Inline tooltips (? icons) appear next to jargon terms: 'Health Factor', 'Liquidation Distance', 'Unlimited Approval', 'Oracle Risk'",
+        "Each tooltip shows a one-sentence plain-English explanation",
+        "A persistent footer or info icon links back to the help section from any tab"
+      ],
+      "notes": "Help content must be embedded in the HTML \u2014 no external docs links. Language must be accessible to non-technical DeFi users. Avoid acronyms without expansion on first use."
+    }
+  ],
+  "ui_patterns": [
+    "Mobile-first layout at 375px primary breakpoint; use CSS Grid/Flexbox with a single-column stack on mobile, two-column on desktop (\u2265768px)",
+    "Tab bar navigation at the bottom on mobile (Portfolio, Risk, Feed, Approvals) \u2014 thumb-reachable zone; move to top nav on desktop",
+    "Card-based layout for all data entities (tokens, positions, transactions, approvals) with consistent padding (16px), border-radius (12px), and subtle shadow",
+    "Skeleton loading states (animated gray bars) for all data cards while fetching \u2014 never show empty states during load",
+    "Color system: green (#22c55e) for healthy/positive, amber (#f59e0b) for warning, red (#ef4444) for danger/high-risk, blue (#3b82f6) for neutral DeFi actions, gray (#6b7280) for secondary info",
+    "Progress-bar meter component for liquidation distance \u2014 fill color transitions green \u2192 amber \u2192 red as health factor decreases",
+    "Donut chart for protocol concentration using a lightweight canvas or SVG \u2014 no heavy charting library; keep bundle small",
+    "Collapsible/accordion sections for DeFi position details to keep the default view scannable",
+    "Badge/chip components for risk flags (Unlimited, Stale, Unknown Spender) \u2014 small, colored, inline with text",
+    "Sticky header showing current loaded address (truncated: 0x1234...abcd or ENS name) and total net worth USD on all tabs",
+    "Pull-to-refresh gesture on mobile for re-fetching data",
+    "Toast notifications for API errors (e.g., 'Polygon data unavailable \u2014 showing partial results') \u2014 non-blocking, auto-dismiss after 4 seconds",
+    "Chain filter pills (All Chains / ETH / ARB / BASE / OP / POLY / BNB) at the top of the portfolio tab for per-chain filtering",
+    "Search history displayed as horizontally scrollable address chips below the search bar on the home screen",
+    "All external links (Etherscan, Revoke.cash, protocol UIs) open in a new tab with rel=noopener"
+  ],
+  "accessibility_requirements": [
+    "All interactive elements (buttons, tabs, cards) must have visible focus rings and be keyboard-navigable via Tab/Enter/Space",
+    "Color is never the sole indicator of state \u2014 all risk badges include a text label in addition to color",
+    "Minimum touch target size of 44x44px for all tappable elements on mobile",
+    "All images and icons must have alt text or aria-label; chain and token logos use alt='[Chain/Token name] logo'",
+    "Donut chart and progress meters must include aria-label with the data value (e.g., aria-label='Aave concentration: 38%')",
+    "Loading skeleton states must use aria-busy='true' and aria-label='Loading portfolio data'",
+    "Text contrast ratio must meet WCAG AA (4.5:1 for body text, 3:1 for large text) against the background",
+    "Tooltips triggered by ? icons must be keyboard-accessible (focusable, dismissed with Escape) and not rely solely on hover",
+    "Error and warning states must be announced to screen readers via aria-live='polite' regions",
+    "The page must have a logical heading hierarchy (h1 for app name, h2 for section titles, h3 for card titles) to support screen reader navigation"
+  ],
+  "designer_notes": "The single most defensible differentiator is the Risk Surface Visualization panel \u2014 build this first and make it excellent before adding breadth. The entire app is a single HTML file so all CSS and JS must be inlined or bundled; avoid external CDN dependencies that could break when served at a sub-path. Use relative URLs throughout. localStorage is the only persistence layer \u2014 store watched addresses and recent lookups there. Never show a private key input or wallet connect modal; the read-only nature must be visually obvious from the first screen (use a lock icon or 'Read-only mode' badge in the header). For the transaction feed, prioritize readability of the action description over showing every field \u2014 a clean one-liner beats a wall of data. The spam token filter should operate silently by default with a visible count of hidden tokens so power users can audit it. On the approvals tab, set user expectations clearly that clicking 'Revoke' opens an external tool (Revoke.cash) \u2014 this prevents confusion since the tool itself cannot submit transactions. Performance is critical: target <100KB total HTML file size, lazy-load chain data in parallel, and show above-the-fold net worth before all chains resolve. The historical balance chart is a nice-to-have for v0 \u2014 if time is tight, ship a sparkline or drop it entirely in favor of a solid risk panel."
+}

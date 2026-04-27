@@ -1,0 +1,292 @@
+{
+  "artifact_type": "prd",
+  "version": "1.0",
+  "title": "DeFi Portfolio Dashboard \u2013 DeBank Replica with Risk Surface Visualization (v0)",
+  "overview": "A single-page, self-contained HTML/CSS/JS web application that replicates DeBank's core portfolio features for active DeFi users while introducing a novel Risk Surface Visualization panel as the lead differentiator. The tool is read-only (no signatures or private keys), mobile-first, requires no build step or backend, and must be shippable by one developer within 14 calendar days using only free-tier public APIs. It covers multi-chain net worth aggregation, deep DeFi position decoding, a wallet-watching transaction feed, token approval scanning, spam filtering, and clear in-page usage instructions.",
+  "objectives": [
+    "Deliver the entire application as a single, self-contained static HTML/CSS/JS file requiring no build pipeline, backend, database, or authentication system",
+    "Enable read-only portfolio inspection for any valid EVM address or ENS name without requesting wallet signatures or private keys",
+    "Aggregate unified multi-chain net worth (Ethereum, Arbitrum, Base, Optimism, Polygon, BNB Chain) with a single USD total and historical balance chart",
+    "Decode deep DeFi positions across at least 5 protocols (Aave, Compound, Uniswap v3, Curve, Lido) beyond raw token balances with accurate USD valuations",
+    "Implement the lead differentiator: Risk Surface Visualization panel showing liquidation distances, protocol concentration risk, oracle dependencies, and counterparty exposure in a single glance",
+    "Build a wallet-watching feed displaying the last 10 transactions in human-readable form for any followed address",
+    "Provide a token approval scanner identifying unlimited approvals and approvals older than 90 days, with one-click revoke deep-links and risk flags",
+    "Automatically filter scam and spam airdrop tokens from the portfolio view without hiding legitimate low-cap assets",
+    "Include clear in-page usage instructions enabling non-technical DeFi users to operate all features without external documentation",
+    "Keep all external API costs within free-tier limits; total infrastructure spend must not exceed $0.50 USD",
+    "Ensure any valid EVM address or ENS name resolves and loads a populated portfolio view within 5 seconds on a mobile connection",
+    "Target a primary mobile viewport of 375px width; desktop layout is a progressive enhancement",
+    "Ensure the application functions correctly when served at any static sub-path URL, not only the root"
+  ],
+  "user_stories": [
+    {
+      "id": "US-001",
+      "as_a": "active DeFi user",
+      "i_want": "to enter any EVM wallet address or ENS name into a search input and immediately view a read-only portfolio",
+      "so_that": "I can inspect my own or any public wallet without connecting a wallet or providing a private key",
+      "acceptance_criteria": [
+        "An address input field is visible on first load with placeholder text (e.g., '0x\u2026 or vitalik.eth')",
+        "Typed or pasted EVM addresses (0x\u2026, 42 hex chars) are accepted and resolved",
+        "ENS names are resolved to their underlying address via a free public resolver before data fetch",
+        "Invalid addresses show a clear inline error message without crashing the application",
+        "No MetaMask popup, wallet-connect modal, or signature request is ever triggered",
+        "Portfolio view loads and displays data within 5 seconds on a simulated mobile (375px, 4G) connection"
+      ],
+      "priority": "must"
+    },
+    {
+      "id": "US-002",
+      "as_a": "active DeFi user",
+      "i_want": "to see a single USD net-worth total and per-chain breakdown across Ethereum, Arbitrum, Base, Optimism, Polygon, and BNB Chain",
+      "so_that": "I can instantly understand how my wealth is distributed across chains without manually summing balances",
+      "acceptance_criteria": [
+        "A headline USD total is displayed prominently at the top of the portfolio view",
+        "Each of the 6 supported chains (Ethereum, Arbitrum, Base, Optimism, Polygon, BNB Chain) is shown with its individual USD sub-total",
+        "The aggregate USD total and per-chain values match DeBank's displayed figures within a 2% margin for a set of 5 pre-defined benchmark wallets",
+        "A historical balance chart (minimum 30-day range) is rendered below the headline total",
+        "If one chain's data fails to load, it is excluded from the total with a visible warning badge rather than crashing the view",
+        "Chain breakdown is viewable on a 375px-wide mobile screen without horizontal scrolling"
+      ],
+      "priority": "must"
+    },
+    {
+      "id": "US-003",
+      "as_a": "active DeFi user with positions across multiple protocols",
+      "i_want": "to see my DeFi positions decoded with human-readable labels and accurate USD valuations beyond raw token balances",
+      "so_that": "I can understand my actual exposure (lending collateral, LP ranges, staked assets, vesting) at a glance",
+      "acceptance_criteria": [
+        "At least 5 protocols are decoded: Aave v2/v3 (supplied/borrowed), Compound v2/v3, Uniswap v3 LP ranges, Curve LP, and Lido staked ETH",
+        "Each decoded position displays: protocol name, position type, underlying assets, USD value, and key metadata (e.g., health factor for lending, tick range for Uniswap v3)",
+        "LP positions show current in-range/out-of-range status for Uniswap v3",
+        "Vesting and locked asset positions display unlock date where available",
+        "Raw token-only wallets still show token balances as a fallback",
+        "Valuations use live or recent price data from a free-tier source (e.g., DefiLlama or Coingecko free tier)"
+      ],
+      "priority": "must"
+    },
+    {
+      "id": "US-004",
+      "as_a": "active DeFi user",
+      "i_want": "to see a Risk Surface Visualization panel that summarizes my liquidation risk, protocol concentration, oracle dependencies, and counterparty exposure in one view",
+      "so_that": "I can immediately spot the riskiest parts of my portfolio without manually cross-referencing multiple dashboards",
+      "acceptance_criteria": [
+        "The panel is visible as a dedicated named section in the portfolio view",
+        "For wallets with active lending positions: liquidation distance (%) from current collateral ratio to liquidation threshold is displayed per lending protocol",
+        "Top-3 protocol concentrations are displayed as a visual breakdown (e.g., bar or donut chart) showing % of net worth in each",
+        "At least one oracle risk flag is surfaced (e.g., 'Aave uses Chainlink; deviation threshold X%') for wallets with active lending",
+        "At least one counterparty/smart-contract risk flag is displayed (e.g., protocol audit status or TVL-based proxy risk label)",
+        "If no lending positions exist, the panel degrades gracefully showing concentration and available risk flags without crashing",
+        "Panel renders correctly on a 375px mobile viewport"
+      ],
+      "priority": "must"
+    },
+    {
+      "id": "US-005",
+      "as_a": "DeFi user who tracks influential wallets",
+      "i_want": "to follow any address and see a real-time human-readable transaction feed",
+      "so_that": "I can monitor what wallets of interest are doing without parsing raw blockchain data",
+      "acceptance_criteria": [
+        "A 'Follow' or 'Watch' button is available on any loaded portfolio view",
+        "Followed addresses persist in the browser (localStorage) across sessions",
+        "A 'Feed' or 'Activity' section displays the last 10 transactions for the viewed address",
+        "Each transaction entry includes: timestamp, human-readable action label (e.g., 'Swapped 2.5 ETH for 8,400 USDC on Uniswap'), USD value where applicable, and a block explorer deep-link",
+        "Common DeFi actions are decoded: swaps, deposits, withdrawals, borrows, repayments, and LP add/remove",
+        "Unknown transactions fall back to a generic label ('Contract Interaction on [chain]') rather than showing raw calldata",
+        "Feed updates on manual refresh; auto-polling is optional and must not exceed free-tier rate limits"
+      ],
+      "priority": "must"
+    },
+    {
+      "id": "US-006",
+      "as_a": "active DeFi user concerned about security",
+      "i_want": "to see all token approvals for a wallet with risk flags and one-click revoke links",
+      "so_that": "I can quickly identify and revoke dangerous or stale approvals without using a separate tool",
+      "acceptance_criteria": [
+        "A dedicated 'Approvals' tab or section lists all discovered ERC-20 token approvals for the viewed wallet",
+        "Each approval entry shows: token name/symbol, approved spender address (with ENS if available), approved amount (or 'Unlimited'), and approval age in days",
+        "Approvals with amount == uint256 max are flagged as 'Unlimited' with a high-risk badge",
+        "Approvals older than 90 days are flagged as 'Stale' with a medium-risk badge",
+        "Each approval row includes a 'Revoke' link that deep-links to revoke.cash or Etherscan's approval revoke interface for that specific approval",
+        "Approval scanner covers at minimum the Ethereum mainnet; additional chains are a bonus",
+        "Empty state is shown clearly if no approvals are found"
+      ],
+      "priority": "must"
+    },
+    {
+      "id": "US-007",
+      "as_a": "DeFi user",
+      "i_want": "spam and scam airdrop tokens to be automatically filtered out of my portfolio view",
+      "so_that": "my net worth is not inflated by worthless tokens and I don't waste time reviewing junk",
+      "acceptance_criteria": [
+        "Tokens identified as spam/scam via a free-tier list (e.g., DefiLlama token security list, Etherscan labels, or embedded blocklist) are hidden from the main portfolio view by default",
+        "A toggle or link allows the user to reveal hidden tokens",
+        "Legitimate low-cap tokens with real DEX liquidity are not incorrectly filtered (false-positive rate validated against at least 3 test wallets)",
+        "Filtered token count is displayed (e.g., '12 spam tokens hidden')",
+        "Net worth total excludes filtered tokens"
+      ],
+      "priority": "must"
+    },
+    {
+      "id": "US-008",
+      "as_a": "non-technical DeFi user opening the tool for the first time",
+      "i_want": "to see clear in-page usage instructions explaining all core features",
+      "so_that": "I can use the tool confidently without reading external documentation or tutorials",
+      "acceptance_criteria": [
+        "An instructions section, tooltip system, or collapsible help panel is present on the page",
+        "Instructions explain: how to enter an address or ENS name, what each major section shows (net worth, positions, risk panel, feed, approvals), and how to follow/watch a wallet",
+        "Instructions are written in plain language accessible to non-developers",
+        "Instructions do not require scrolling to a separate page or opening an external link",
+        "Instructions are visible or discoverable within 2 taps/clicks on a mobile device"
+      ],
+      "priority": "must"
+    },
+    {
+      "id": "US-009",
+      "as_a": "mobile DeFi user on a 375px-wide device",
+      "i_want": "the application to be fully usable on my phone without horizontal scrolling or layout breakage",
+      "so_that": "I can check my portfolio on the go as my primary device",
+      "acceptance_criteria": [
+        "All core views (net worth, positions, risk panel, feed, approvals, instructions) render correctly at 375px viewport width",
+        "No horizontal overflow or scrollbar is introduced at 375px",
+        "Touch targets (buttons, links, tabs) meet a minimum 44px hit area",
+        "Font sizes remain legible (minimum 14px body text) on mobile",
+        "Desktop layout (\u2265768px) is a progressive enhancement and does not regress mobile layout"
+      ],
+      "priority": "must"
+    },
+    {
+      "id": "US-010",
+      "as_a": "developer or end user",
+      "i_want": "the application to load and function correctly when served at any static sub-path URL",
+      "so_that": "it can be hosted on GitHub Pages, Cloudflare Pages, or any CDN folder without path-routing issues",
+      "acceptance_criteria": [
+        "All asset references (scripts, styles, images) use relative or inline paths \u2014 no hardcoded root-relative paths (e.g., no '/bundle.js')",
+        "The application works when opened from file:// protocol as well as http:// served at /subfolder/index.html",
+        "No server-side routing or URL rewriting is required",
+        "No build step (npm install, webpack, etc.) is required; the file opens as-is"
+      ],
+      "priority": "must"
+    },
+    {
+      "id": "US-011",
+      "as_a": "end user on a slow or unreliable connection",
+      "i_want": "failed API calls to degrade gracefully with informative messages rather than crashing the page",
+      "so_that": "I can still use parts of the tool even when some data sources are unavailable",
+      "acceptance_criteria": [
+        "Each data-fetch operation has a timeout of no more than 300 seconds",
+        "On API failure or timeout, the affected section displays a clear error state (e.g., 'Could not load Aave positions \u2013 retry') rather than a blank panel or JS exception",
+        "Successfully loaded sections remain functional and visible when other sections fail",
+        "A global retry button or per-section retry link is available",
+        "Console errors do not expose API keys or sensitive debug information"
+      ],
+      "priority": "must"
+    },
+    {
+      "id": "US-012",
+      "as_a": "developer shipping v0",
+      "i_want": "the entire application implemented in a single HTML file with no external dependencies requiring installation",
+      "so_that": "I can deliver and deploy it within 14 calendar days without DevOps overhead",
+      "acceptance_criteria": [
+        "All JavaScript, CSS, and HTML are contained within a single .html file (CDN-loaded libraries via <script src> tags are permitted if they are stable, versioned URLs)",
+        "No npm, yarn, webpack, vite, or any Node.js toolchain is needed to open or use the file",
+        "The file opens correctly with a double-click in a browser (file:// protocol)",
+        "Total file size is reasonable for a static asset (target under 500KB uncompressed, excluding CDN libraries)",
+        "All API calls use publicly documented, free-tier endpoints with no undocumented or scraped APIs"
+      ],
+      "priority": "must"
+    },
+    {
+      "id": "US-013",
+      "as_a": "active DeFi user",
+      "i_want": "a historical net-worth balance chart so I can see how my portfolio has grown or shrunk over time",
+      "so_that": "I can assess my performance trend without exporting data to a spreadsheet",
+      "acceptance_criteria": [
+        "A line or area chart is rendered showing at least 30 days of historical USD net worth",
+        "The chart is interactive (hover tooltip showing date and USD value) on both desktop and mobile",
+        "Chart data is sourced from a free-tier API (e.g., DefiLlama portfolio history or Zapper free tier)",
+        "If historical data is unavailable, the chart section is hidden with a message rather than showing an empty/broken chart"
+      ],
+      "priority": "should"
+    },
+    {
+      "id": "US-014",
+      "as_a": "DeFi user",
+      "i_want": "ENS reverse-lookup to display human-readable names instead of raw 0x addresses wherever addresses are shown",
+      "so_that": "I can recognize wallets and spenders more easily",
+      "acceptance_criteria": [
+        "ENS reverse lookup is performed for the viewed wallet address and displayed in the header",
+        "Spender addresses in the approval scanner attempt ENS reverse lookup and display the name if resolved",
+        "Lookup failures fall back silently to the truncated 0x address",
+        "Reverse lookups use a free public RPC or ENS API endpoint"
+      ],
+      "priority": "should"
+    },
+    {
+      "id": "US-015",
+      "as_a": "developer or power user",
+      "i_want": "the approval scanner to cover at least Ethereum mainnet approvals accurately",
+      "so_that": "the most security-critical chain is fully covered even if multi-chain approval scanning is deferred",
+      "acceptance_criteria": [
+        "ERC-20 approvals on Ethereum mainnet are fetched and displayed for any queried address",
+        "Approval data source uses a free-tier API (e.g., Etherscan API free tier or Covalent free tier)",
+        "Multi-chain approval scanning (Arbitrum, Base, Optimism, Polygon, BNB Chain) is surfaced if API rate limits allow, but is not a blocking requirement for v0 launch"
+      ],
+      "priority": "should"
+    }
+  ],
+  "constraints": [
+    "The entire application must be delivered as a single self-contained static HTML/CSS/JS file \u2014 no external database, server-side code, or authentication system",
+    "No Node.js build pipeline, npm, webpack, or any compilation step may be required to open or deploy the file",
+    "No wallet signatures or private key inputs may be requested at any point in the application",
+    "All third-party API calls must use publicly documented free-tier endpoints only; no scraped or undocumented APIs",
+    "Maximum infrastructure spend is $0.50 USD; all chosen data providers must remain within free-tier limits throughout the v0 sprint",
+    "Any single data-fetch operation timeout must not exceed 300 seconds; graceful degradation is required on API failure",
+    "The application must function correctly when served at a sub-path URL (not only root) and when opened via file:// protocol",
+    "Primary viewport target is 375px wide (mobile-first); desktop is a progressive enhancement",
+    "Hard deadline: v0 must be shippable by a single developer within 14 calendar days from project start (due by 2026-05-11 given today's date of 2026-04-27)",
+    "CDN-loaded JavaScript libraries are permitted via versioned <script src> tags but must not require local installation"
+  ],
+  "assumptions": [
+    {
+      "assumption": "DefiLlama's free API (coins, TVL, protocol data) and Etherscan's free tier (5 calls/sec, no key for basic endpoints) are sufficient to power net worth aggregation, position decoding, and approval scanning within rate limits",
+      "default": "Yes \u2014 DefiLlama and Etherscan free tiers are assumed adequate for v0 data needs",
+      "evidence_tier": "project-directive"
+    },
+    {
+      "assumption": "ENS resolution will be performed via a free public RPC (e.g., Cloudflare eth gateway or Infura free tier) without requiring a paid plan",
+      "default": "Yes \u2014 Cloudflare's eth gateway (https://cloudflare-eth.com) is assumed stable and free",
+      "evidence_tier": "project-directive"
+    },
+    {
+      "assumption": "The spam token filter can be implemented via an embedded blocklist or a lightweight free API (e.g., DefiLlama token security list) without a paid threat-intelligence service",
+      "default": "Yes \u2014 an embedded or freely-fetched blocklist is assumed sufficient for v0",
+      "evidence_tier": "project-directive"
+    },
+    {
+      "assumption": "Historical balance chart data is available from a free-tier source (e.g., DefiLlama portfolio endpoint) for the benchmark wallets used in accuracy testing",
+      "default": "Yes \u2014 DefiLlama portfolio history API is assumed available for at least Ethereum mainnet",
+      "evidence_tier": "project-directive"
+    },
+    {
+      "assumption": "Oracle and counterparty risk metadata (e.g., Chainlink usage by Aave, protocol audit status) can be hardcoded or sourced from a static JSON manifest for v0 rather than fetched dynamically",
+      "default": "Yes \u2014 static risk metadata embedded in the HTML file is acceptable for v0",
+      "evidence_tier": "team-default"
+    },
+    {
+      "assumption": "The 2% net-worth accuracy margin vs. DeBank is achievable using DefiLlama price feeds and Etherscan balance data without a dedicated portfolio-indexer API",
+      "default": "Tentatively yes \u2014 to be validated against 5 benchmark wallets during development; if margin is exceeded, DeBank's public API endpoints may be inspected for supplemental data",
+      "evidence_tier": "team-default"
+    },
+    {
+      "assumption": "Uniswap v3 LP position decoding can be performed client-side using on-chain RPC calls to the NonfungiblePositionManager contract without a dedicated subgraph or paid indexer",
+      "default": "Yes \u2014 direct RPC calls to the position manager contract are assumed sufficient for v0",
+      "evidence_tier": "team-default"
+    },
+    {
+      "assumption": "Multi-chain approval scanning beyond Ethereum mainnet may be descoped from v0 if free-tier API rate limits are insufficient",
+      "default": "Ethereum mainnet approval scanning is the v0 minimum; additional chains are best-effort",
+      "evidence_tier": "project-directive"
+    }
+  ],
+  "open_questions": []
+}

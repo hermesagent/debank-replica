@@ -1,0 +1,2288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Token Approval Scanner · DeFi Portfolio Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+<style>
+:root {
+  --green:#22c55e; --amber:#f59e0b; --red:#ef4444; --blue:#3b82f6; --purple:#a855f7;
+  --bg:#0f172a; --surface:#1e293b; --surface2:#263248; --border:#334155;
+  --text:#f1f5f9; --muted:#94a3b8;
+  --r-sm:6px; --r-md:10px; --r-lg:14px; --touch:44px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+  background:var(--bg);color:var(--text);line-height:1.6;min-height:100vh;overflow-x:hidden}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+button{cursor:pointer;font-family:inherit}
+code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px;font-size:.85em;font-family:'SF Mono','Fira Code',monospace}
+
+/* ── Header ── */
+.app-header{background:var(--surface);border-bottom:1px solid var(--border);
+  padding:14px 16px;position:sticky;top:0;z-index:100}
+.app-header-inner{display:flex;align-items:center;gap:12px;max-width:900px;margin:0 auto}
+.app-logo{font-size:26px;flex-shrink:0}
+.app-title{font-size:17px;font-weight:700}
+.app-subtitle{font-size:12px;color:var(--muted)}
+
+/* ── Search ── */
+.search-section{padding:20px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+.search-inner{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.input-label{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.04em;margin-bottom:4px;display:block}
+.input-label a{text-transform:none;font-weight:400;font-size:11px;margin-left:6px}
+.text-input{background:var(--bg);border:1px solid var(--border);border-radius:var(--r-md);
+  color:var(--text);font-size:15px;padding:10px 14px;width:100%;min-height:var(--touch);
+  transition:border-color .15s}
+.text-input::placeholder{color:var(--muted)}
+.text-input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(59,130,246,.15)}
+.text-input.err{border-color:var(--red)}
+
+.chain-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:8px}
+.chain-btn{background:var(--bg);border:1px solid var(--border);border-radius:var(--r-sm);
+  color:var(--muted);font-size:13px;font-weight:500;padding:8px 10px;
+  display:flex;align-items:center;gap:6px;min-height:var(--touch);transition:all .15s;user-select:none}
+.chain-btn.sel{background:rgba(59,130,246,.12);border-color:var(--blue);color:var(--text)}
+.chain-btn:hover{border-color:var(--muted)}
+
+.scan-btn{background:var(--blue);border:none;border-radius:var(--r-md);color:#fff;
+  font-size:16px;font-weight:600;padding:12px 24px;min-height:var(--touch);width:100%;
+  display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s,transform .1s}
+.scan-btn:hover{background:#2563eb}
+.scan-btn:active{transform:scale(.98)}
+.scan-btn:disabled{background:var(--border);cursor:not-allowed;transform:none}
+
+/* ── Main ── */
+.main{padding:16px}
+.inner{max-width:900px;margin:0 auto}
+
+/* ── Card ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px}
+
+/* ── Badges ── */
+.badge{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;
+  font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.b-unlimited{background:rgba(239,68,68,.18);color:#f87171;border:1px solid rgba(239,68,68,.3)}
+.b-stale{background:rgba(245,158,11,.18);color:#fbbf24;border:1px solid rgba(245,158,11,.3)}
+.b-unknown{background:rgba(107,114,128,.18);color:#9ca3af;border:1px solid rgba(107,114,128,.3)}
+.b-safe{background:rgba(34,197,94,.15);color:#4ade80;border:1px solid rgba(34,197,94,.25)}
+.b-chain{background:rgba(168,85,247,.12);color:#c084fc;border:1px solid rgba(168,85,247,.22)}
+
+/* ── Stats ── */
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);
+  padding:14px 10px;text-align:center}
+.stat-card.danger{border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.06)}
+.stat-card.warn{border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.06)}
+.stat-v{font-size:26px;font-weight:800;line-height:1}
+.stat-l{font-size:12px;color:var(--muted);margin-top:4px}
+.stat-card.danger .stat-v{color:var(--red)}
+.stat-card.warn .stat-v{color:var(--amber)}
+
+/* ── Table ── */
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:0 0 var(--r-lg) var(--r-lg)}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{background:var(--surface2);color:var(--muted);font-size:11px;font-weight:600;
+  text-transform:uppercase;letter-spacing:.05em;padding:10px 12px;text-align:left;
+  white-space:nowrap;border-bottom:1px solid var(--border);
+  cursor:pointer;user-select:none;transition:color .15s}
+.tbl th:hover{color:var(--text)}
+.tbl th.no-sort{cursor:default}
+.tbl th.sort-asc::after{content:' ▲';color:var(--blue)}
+.tbl th.sort-desc::after{content:' ▼';color:var(--blue)}
+.tbl td{padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:hover td{background:rgba(255,255,255,.018)}
+.tok-cell{display:flex;align-items:center;gap:9px}
+.tok-icon{width:30px;height:30px;border-radius:50%;background:var(--surface2);
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;
+  color:var(--muted);flex-shrink:0;overflow:hidden;text-transform:uppercase}
+.tok-sym{font-weight:600;font-size:13px}
+.tok-addr{font-size:10px;color:var(--muted);font-family:monospace;margin-top:1px}
+.spdr-name{font-weight:500;font-size:13px}
+.spdr-addr{font-size:10px;color:var(--muted);font-family:monospace;word-break:break-all}
+.amt-unlimited{color:#f87171;font-weight:700}
+.amt-limited{color:var(--text)}
+.age-stale{color:#fbbf24}
+.risk-col{display:flex;flex-wrap:wrap;gap:4px}
+.revoke-btn{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.28);
+  border-radius:var(--r-sm);color:#f87171;font-size:12px;font-weight:600;
+  padding:5px 11px;min-height:34px;white-space:nowrap;transition:all .15s;
+  display:inline-flex;align-items:center;gap:4px;text-decoration:none}
+.revoke-btn:hover{background:rgba(239,68,68,.2);border-color:rgba(239,68,68,.5);
+  color:#fca5a5;text-decoration:none}
+
+/* ── Loading ── */
+.loading-panel{padding:48px 24px;text-align:center}
+.spinner{width:38px;height:38px;border:3px solid var(--border);border-top-color:var(--blue);
+  border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{color:var(--muted);font-size:14px}
+.loading-detail{color:var(--muted);font-size:13px;margin-top:5px;min-height:20px}
+.progress-outer{background:var(--border);border-radius:999px;height:4px;
+  margin:12px auto 0;max-width:280px;overflow:hidden}
+.progress-inner{background:var(--blue);height:100%;border-radius:999px;
+  transition:width .35s ease;width:0%}
+
+/* ── State panels ── */
+.state-panel{padding:48px 24px;text-align:center}
+.state-icon{font-size:46px;margin-bottom:14px}
+.state-title{font-size:19px;font-weight:700;margin-bottom:8px}
+.state-sub{font-size:13px;color:var(--muted);max-width:400px;margin:0 auto;line-height:1.6}
+.state-panel.err .state-title{color:var(--red)}
+
+/* ── Address banner ── */
+.addr-banner{display:flex;align-items:center;gap:12px;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--r-md);padding:12px 14px;margin-bottom:14px}
+.addr-label{font-size:11px;color:var(--muted);margin-bottom:2px}
+.addr-val{font-size:13px;font-family:monospace;word-break:break-all}
+.addr-ens{font-size:14px;font-weight:600;color:var(--blue)}
+
+/* ── Instructions ── */
+.instr-section{margin-bottom:16px}
+.instr-toggle{background:transparent;border:1px solid var(--border);border-radius:var(--r-md);
+  color:var(--muted);font-size:14px;padding:10px 14px;width:100%;text-align:left;
+  display:flex;align-items:center;gap:8px;min-height:var(--touch);transition:border-color .15s,color .15s}
+.instr-toggle:hover{border-color:var(--blue);color:var(--text)}
+.instr-body{background:var(--surface);border:1px solid var(--border);border-top:none;
+  border-radius:0 0 var(--r-md) var(--r-md);padding:16px;font-size:14px;
+  color:var(--muted);line-height:1.7;display:none}
+.instr-body.open{display:block}
+.instr-body h3{color:var(--text);font-size:13px;text-transform:uppercase;
+  letter-spacing:.05em;margin:14px 0 6px}
+.instr-body h3:first-child{margin-top:0}
+.instr-body ul,.instr-body ol{margin-left:20px}
+.instr-body li{margin-bottom:5px}
+.instr-body strong{color:var(--text)}
+.instr-body .badge{margin-right:2px}
+
+/* ── Tip callout ── */
+.tip{background:rgba(59,130,246,.07);border-left:3px solid var(--blue);
+  border-radius:0 var(--r-sm) var(--r-sm) 0;padding:10px 12px;
+  font-size:13px;color:var(--muted);margin-top:10px}
+.tip.warn-tip{background:rgba(245,158,11,.07);border-color:var(--amber)}
+.tip.err-tip{background:rgba(239,68,68,.07);border-color:var(--red)}
+
+/* ── Section label ── */
+.section-label{font-size:11px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.06em;color:var(--muted);margin:20px 0 10px}
+
+/* ── Help FAB ── */
+.help-fab{position:fixed;bottom:20px;right:16px;z-index:900;width:48px;height:48px;
+  border-radius:50%;background:var(--blue);color:#fff;border:none;font-size:22px;
+  font-weight:700;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 14px rgba(0,0,0,.45);transition:transform .15s,background .15s}
+.help-fab:hover{background:#2563eb;transform:scale(1.08)}
+
+/* ── Help modal ── */
+.help-modal{position:fixed;inset:0;z-index:1000;display:flex;align-items:flex-end}
+.help-modal[hidden]{display:none}
+.help-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.65);cursor:pointer}
+.help-panel{position:relative;z-index:1;background:var(--surface);color:var(--text);
+  border-radius:14px 14px 0 0;width:100%;max-width:680px;margin:0 auto;
+  max-height:90vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  display:flex;flex-direction:column;padding:0 0 24px;border-top:3px solid var(--border)}
+@media(min-width:768px){.help-modal{align-items:center}
+  .help-panel{border-radius:14px;max-height:85vh;box-shadow:0 24px 64px rgba(0,0,0,.6)}}
+.help-hdr{position:sticky;top:0;background:var(--surface);z-index:2;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 16px 12px;border-bottom:1px solid var(--border)}
+.help-title{margin:0;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px}
+.help-close{background:transparent;border:none;color:var(--muted);font-size:20px;
+  cursor:pointer;padding:8px;min-width:44px;min-height:44px;
+  display:flex;align-items:center;justify-content:center;border-radius:8px}
+.help-close:hover{color:var(--text);background:var(--border)}
+.help-intro{margin:12px 16px 4px;font-size:14px;line-height:1.6;color:var(--muted);
+  background:rgba(59,130,246,.08);border-left:3px solid var(--blue);
+  padding:10px 12px;border-radius:0 6px 6px 0}
+.help-acc{padding:8px 0}
+.help-item{border-bottom:1px solid var(--border)}
+.help-item:last-child{border-bottom:none}
+.help-item-btn{width:100%;background:transparent;border:none;color:var(--text);
+  display:flex;align-items:center;gap:10px;padding:14px 16px;cursor:pointer;
+  font-size:14px;font-weight:600;text-align:left;min-height:44px}
+.help-num{flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--blue);
+  color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.help-lbl{flex:1}
+.help-chev{flex-shrink:0;font-size:17px;color:var(--muted);transition:transform .2s}
+.help-item-btn[aria-expanded="true"] .help-chev{transform:rotate(180deg)}
+.help-body{padding:4px 16px 16px 52px;font-size:13px;line-height:1.7;color:var(--muted)}
+.help-body--col{display:none}
+.help-body p{margin:7px 0}
+.help-body ol,.help-body ul{margin:7px 0 7px 20px}
+.help-body li{margin-bottom:5px}
+.help-body strong{color:var(--text)}
+.help-badge-list{display:flex;flex-direction:column;gap:9px;margin-top:6px}
+.help-badge-row{display:flex;align-items:flex-start;gap:9px;font-size:13px}
+.help-footer{margin:12px 16px 0;padding-top:14px;border-top:1px solid var(--border);
+  font-size:12px;color:var(--muted);text-align:center}
+.help-close-btn{margin-top:12px;background:var(--blue);color:#fff;border:none;
+  border-radius:8px;padding:11px 26px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px}
+
+/* ══════════════════════════════════════════
+   RISK SURFACE PANEL
+══════════════════════════════════════════ */
+/* hide everything except riskView when risk tab active */
+.inner.risk-active .instr-section,
+.inner.risk-active #loadingPanel,
+.inner.risk-active #errorPanel,
+.inner.risk-active #resultsPanel,
+.inner.risk-active #emptyPanel,
+.inner.risk-active #feedView{display:none!important}
+.inner.risk-active #riskView{display:block!important}
+#riskView{display:none}
+
+.risk-loading{text-align:center;padding:28px 16px;color:var(--muted);font-size:14px}
+.rsv-panel{display:flex;flex-direction:column;gap:10px}
+.rsv-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 16px}
+.rsv-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}
+.rsv-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);flex-shrink:0}
+.rsv-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;flex-shrink:0}
+.rsv-badge.sev-green{background:rgba(34,197,94,.15);color:#4ade80;border:1px solid rgba(34,197,94,.25)}
+.rsv-badge.sev-amber{background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.25)}
+.rsv-badge.sev-red{background:rgba(239,68,68,.18);color:#f87171;border:1px solid rgba(239,68,68,.3)}
+/* liquidation */
+.liq-hf-row{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.liq-hf-val{font-size:26px;font-weight:800;line-height:1}
+.liq-hf-val.sev-green{color:var(--green)}
+.liq-hf-val.sev-amber{color:var(--amber)}
+.liq-hf-val.sev-red{color:var(--red)}
+.liq-hf-lbl{font-size:11px;color:var(--muted);line-height:1.3}
+.liq-track{height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin-bottom:8px}
+.liq-fill{height:100%;border-radius:4px;transition:width .6s ease}
+.liq-fill.sev-green{background:var(--green)}
+.liq-fill.sev-amber{background:var(--amber)}
+.liq-fill.sev-red{background:var(--red)}
+.liq-stats{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);flex-wrap:wrap;gap:4px}
+.liq-stats strong{font-weight:600}
+.liq-stats .sev-green{color:var(--green)}
+.liq-stats .sev-amber{color:var(--amber)}
+.liq-stats .sev-red{color:var(--red)}
+/* concentration */
+.conc-list{display:flex;flex-direction:column;gap:7px}
+.conc-row{display:flex;align-items:center;gap:8px}
+.conc-proto{font-size:11px;font-weight:600;width:82px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.conc-track{flex:1;height:7px;background:var(--border);border-radius:4px;overflow:hidden}
+.conc-fill{height:100%;border-radius:4px;transition:width .6s ease}
+.conc-pct{font-size:11px;font-weight:700;width:30px;text-align:right;flex-shrink:0}
+.conc-pct.sev-red{color:var(--red)}
+.conc-pct.sev-amber{color:var(--amber)}
+.conc-usd{font-size:10px;color:var(--muted);width:56px;text-align:right;flex-shrink:0}
+/* oracle flags */
+.flag-list{display:flex;flex-direction:column;gap:8px}
+.flag-row{display:flex;align-items:flex-start;gap:9px}
+.flag-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:3px}
+.flag-dot.sev-green{background:var(--green)}
+.flag-dot.sev-amber{background:var(--amber)}
+.flag-dot.sev-red{background:var(--red)}
+.flag-body{flex:1;min-width:0}
+.flag-title{font-size:12px;font-weight:600;color:var(--text);line-height:1.3}
+.flag-detail{font-size:11px;color:var(--muted);margin-top:1px;line-height:1.4}
+
+/* ── Responsive ── */
+@media(max-width:599px){
+  .stats-grid{gap:8px}
+  .stat-v{font-size:22px}
+  .col-chain{display:none}
+  .spdr-addr{display:none}
+  .col-amt{min-width:90px}
+}
+@media(min-width:600px){
+  .scan-btn{width:auto;min-width:180px}
+}
+
+/* ══════════════════════════════════════════
+   VIEW TABS
+══════════════════════════════════════════ */
+.view-tabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.view-tabs::-webkit-scrollbar{display:none}
+.view-tab{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);cursor:pointer;font-size:13px;font-weight:600;padding:12px 18px;white-space:nowrap;font-family:inherit;transition:color .15s,border-color .15s;margin-bottom:-1px}
+.view-tab:hover{color:var(--text)}
+.view-tab--active{color:var(--blue);border-bottom-color:var(--blue)}
+
+/* hide approvals panels when feed tab is active */
+.inner.feed-active .instr-section,
+.inner.feed-active #loadingPanel,
+.inner.feed-active #errorPanel,
+.inner.feed-active #resultsPanel,
+.inner.feed-active #emptyPanel{display:none!important}
+.inner.feed-active #feedView{display:block!important}
+#feedView{display:none}
+
+/* ══════════════════════════════════════════
+   TRANSACTION FEED
+══════════════════════════════════════════ */
+.feed-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:10px}
+.feed-title{font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px}
+.live-badge{display:inline-flex;align-items:center;gap:5px;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);border-radius:20px;color:#4ade80;font-size:10px;font-weight:700;padding:2px 8px;letter-spacing:.05em;text-transform:uppercase;user-select:none}
+.live-badge.lb-paused{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.3);color:#fbbf24}
+.live-badge.lb-error{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.3);color:#f87171}
+.live-badge.lb-loading{background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.3);color:#60a5fa}
+.live-dot{width:7px;height:7px;border-radius:50%;background:currentColor;animation:ldpulse 1.5s ease-in-out infinite}
+.lb-paused .live-dot,.lb-error .live-dot{animation:none}
+@keyframes ldpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+.feed-ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chain-pills{display:flex;flex-wrap:wrap;gap:4px}
+.cp{background:var(--surface2,#263248);border:1px solid var(--border);border-radius:20px;color:var(--muted);cursor:pointer;font-size:11px;font-weight:600;padding:3px 10px;font-family:inherit;transition:all .15s}
+.cp.cp-on{border-color:var(--blue);color:var(--text);background:rgba(59,130,246,.1)}
+.cp:hover:not(.cp-on){border-color:var(--muted);color:var(--text)}
+.cd-wrap{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.cd-bar{height:3px;background:var(--border);border-radius:2px;width:50px;overflow:hidden}
+.cd-fill{height:100%;background:var(--green);border-radius:2px;transition:width 1s linear}
+.rl-banner{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);border-radius:8px;color:#fbbf24;font-size:12px;padding:8px 12px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.tx-list{display:flex;flex-direction:column;gap:8px}
+.tx-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:12px 14px;display:grid;grid-template-columns:36px 1fr;gap:10px;align-items:start;text-decoration:none;color:inherit;transition:border-color .15s;cursor:pointer}
+.tx-card:hover{border-color:var(--blue);text-decoration:none}
+.tx-card.tx-new{animation:txIn .35s ease-out;border-color:#22c55e}
+@keyframes txIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.tx-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.ti-swap{background:rgba(168,85,247,.15)}
+.ti-supply{background:rgba(34,197,94,.12)}
+.ti-borrow{background:rgba(245,158,11,.12)}
+.ti-repay{background:rgba(34,197,94,.1)}
+.ti-withdraw{background:rgba(239,68,68,.1)}
+.ti-approve{background:rgba(245,158,11,.1)}
+.ti-stake{background:rgba(59,130,246,.12)}
+.ti-transfer{background:rgba(148,163,184,.1)}
+.ti-nft{background:rgba(168,85,247,.12)}
+.ti-unknown{background:rgba(71,85,105,.15)}
+.tx-body{min-width:0}
+.tx-action{font-size:13px;font-weight:600;line-height:1.4;word-break:break-word}
+.tx-meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;align-items:center}
+.tx-chain-tag{border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 6px;text-transform:uppercase}
+.tx-time,.tx-gas{font-size:11px;color:var(--muted)}
+.tx-viewlink{color:var(--blue);font-size:11px;margin-left:auto;text-decoration:none;white-space:nowrap;flex-shrink:0}
+.tx-viewlink:hover{text-decoration:underline}
+.feed-empty{text-align:center;padding:40px 16px;color:var(--muted)}
+.feed-empty .fe-icon{font-size:38px;margin-bottom:10px}
+.feed-empty p{font-size:13px;max-width:300px;margin:0 auto}
+.feed-load-btn{background:var(--blue);border:none;border-radius:8px;color:#fff;cursor:pointer;font-size:13px;font-weight:600;padding:9px 22px;font-family:inherit;margin-top:14px;transition:background .15s;min-height:44px}
+.feed-load-btn:hover{background:#2563eb}
+.feed-load-btn:disabled{background:var(--border);cursor:not-allowed}
+</style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<header class="app-header">
+  <div class="app-header-inner">
+    <div class="app-logo">🔑</div>
+    <div>
+      <div class="app-title">Token Approval Scanner</div>
+      <div class="app-subtitle">DeFi Portfolio Dashboard · Read-only · No wallet connection needed</div>
+    </div>
+  </div>
+</header>
+
+<!-- ═══ SEARCH / CONFIG ═══ -->
+<section class="search-section">
+  <div class="search-inner">
+
+    <div id="addrErrBanner" class="tip err-tip" style="display:none"></div>
+
+    <div>
+      <label class="input-label" for="walletInput">Wallet Address or ENS Name</label>
+      <input type="text" id="walletInput" class="text-input"
+        placeholder="0x… or vitalik.eth"
+        autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+    </div>
+
+    <div>
+      <label class="input-label" for="apiKeyInput">
+        Etherscan API Key
+        <a href="https://etherscan.io/myapikey" target="_blank" rel="noopener">(free — get yours in 1 min)</a>
+      </label>
+      <input type="text" id="apiKeyInput" class="text-input"
+        placeholder="Paste your free Etherscan API key (recommended to avoid rate limits)"
+        autocomplete="off">
+    </div>
+
+    <div>
+      <div class="input-label">Chains to Scan</div>
+      <div class="chain-grid" id="chainGrid"></div>
+    </div>
+
+    <button class="scan-btn" id="scanBtn">
+      <span>🔍</span><span>Scan Approvals</span>
+    </button>
+  </div>
+</section>
+
+<!-- ═══ VIEW TABS ═══ -->
+<nav class="view-tabs" id="viewTabs" style="display:none">
+  <button class="view-tab view-tab--active" data-view="approvals" id="tabApprovals">🔐 Token Approvals</button>
+  <button class="view-tab" data-view="feed" id="tabFeed">📡 Transaction Feed</button>
+  <button class="view-tab" data-view="risk" id="tabRisk">🛡️ Risk Surface</button>
+</nav>
+
+<!-- ═══ MAIN ═══ -->
+<main class="main">
+  <div class="inner">
+
+    <!-- Inline instructions -->
+    <div class="instr-section">
+      <button class="instr-toggle" id="instrToggle">
+        <span>📖</span>
+        <span style="flex:1">How to use this scanner</span>
+        <span id="instrChev">▾</span>
+      </button>
+      <div class="instr-body" id="instrBody">
+        <h3>What this tool does</h3>
+        <p>Every time you interact with a DeFi app, your wallet grants it permission to move your tokens —
+        called an <strong>approval</strong>. This scanner finds every active approval for your address so
+        you can revoke ones that are risky or no longer needed.</p>
+        <h3>Steps</h3>
+        <ol>
+          <li>Paste your wallet address or ENS name (e.g. <code>vitalik.eth</code>).</li>
+          <li>Get a free Etherscan API key at <a href="https://etherscan.io/myapikey" target="_blank" rel="noopener">etherscan.io/myapikey</a> and paste it above — prevents rate-limit errors.</li>
+          <li>Select the chains you want to scan (Ethereum is selected by default).</li>
+          <li>Click <strong>Scan Approvals</strong>.</li>
+        </ol>
+        <h3>Risk badges</h3>
+        <ul>
+          <li><span class="badge b-unlimited">⚠ Unlimited</span> — No spending cap. The app can drain all of that token. Revoke unless actively in use.</li>
+          <li><span class="badge b-stale">🕐 Stale</span> — Approval is older than 90 days. May be for an app you've forgotten about.</li>
+          <li><span class="badge b-unknown">? Unknown</span> — Spender address has no public label. Investigate before trusting.</li>
+        </ul>
+        <h3>Revoking</h3>
+        <p>Click <strong>Revoke ↗</strong> on any row. This opens <a href="https://revoke.cash" target="_blank" rel="noopener">Revoke.cash</a>
+        in a new tab pre-filled with the exact approval. Connect your wallet there and confirm — a small gas fee applies.
+        This tool is read-only and cannot submit transactions.</p>
+        <div class="tip">🔒 <strong>Read-only.</strong> No seed phrase, private key, or signature is ever requested.</div>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loadingPanel" style="display:none">
+      <div class="card">
+        <div class="loading-panel">
+          <div class="spinner"></div>
+          <div class="loading-text" id="loadingText">Scanning approvals…</div>
+          <div class="loading-detail" id="loadingDetail"></div>
+          <div class="progress-outer"><div class="progress-inner" id="progressBar"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Error -->
+    <div id="errorPanel" style="display:none">
+      <div class="card">
+        <div class="state-panel err">
+          <div class="state-icon">⚠️</div>
+          <div class="state-title" id="errTitle">Scan Failed</div>
+          <div class="state-sub" id="errMsg"></div>
+          <button class="scan-btn" style="width:auto;margin-top:16px" id="retryBtn">
+            <span>↺</span><span>Try Again</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div id="resultsPanel" style="display:none">
+      <div class="addr-banner">
+        <div style="font-size:22px">🔍</div>
+        <div style="flex:1;min-width:0">
+          <div class="addr-label">Scanned address</div>
+          <div id="resolvedAddrDisplay"></div>
+        </div>
+        <div style="font-size:11px;color:var(--muted);text-align:right;flex-shrink:0" id="scanTs"></div>
+      </div>
+      <div class="stats-grid" id="statsGrid"></div>
+      <div id="chainNotices"></div>
+      <div id="tableArea"></div>
+    </div>
+
+    <!-- Empty -->
+    <div id="emptyPanel" style="display:none">
+      <div class="card">
+        <div class="state-panel">
+          <div class="state-icon">✅</div>
+          <div class="state-title">No Active Approvals Found</div>
+          <div class="state-sub">
+            No active ERC-20 token approvals were found for this address on the selected chains.
+            Your tokens are not currently accessible by any external contracts.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TRANSACTION FEED VIEW ═══ -->
+    <div id="feedView">
+      <div class="feed-hdr">
+        <div class="feed-title">
+          Transaction Feed
+          <span class="live-badge lb-loading" id="feedBadge">
+            <span class="live-dot"></span>
+            <span id="feedBadgeText">READY</span>
+          </span>
+        </div>
+        <div class="feed-ctrls">
+          <div class="chain-pills" id="feedChainPills">
+            <button class="cp cp-on" data-fchain="all">All chains</button>
+            <button class="cp" data-fchain="ethereum">⟠ ETH</button>
+            <button class="cp" data-fchain="arbitrum">🔵 ARB</button>
+            <button class="cp" data-fchain="base">🔷 Base</button>
+            <button class="cp" data-fchain="optimism">🔴 OP</button>
+            <button class="cp" data-fchain="polygon">🟣 Poly</button>
+            <button class="cp" data-fchain="bsc">🟡 BNB</button>
+          </div>
+          <div class="cd-wrap" id="cdWrap" style="display:none">
+            <span id="cdSecs">30s</span>
+            <div class="cd-bar"><div class="cd-fill" id="cdFill" style="width:100%"></div></div>
+          </div>
+        </div>
+      </div>
+      <div id="feedRlBanner"></div>
+      <div id="feedTxList" class="tx-list">
+        <div class="feed-empty">
+          <div class="fe-icon">📡</div>
+          <p>Enter a wallet address in the search bar above, then click <strong>Load Feed</strong> to see live transactions.</p>
+          <button class="feed-load-btn" onclick="triggerFeedLoad()">Load Feed</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ RISK SURFACE VIEW ═══ -->
+    <div id="riskView">
+      <div id="riskContent">
+        <div style="text-align:center;padding:32px 16px">
+          <div style="font-size:36px;margin-bottom:10px">🛡️</div>
+          <div style="font-size:14px;color:var(--muted);max-width:300px;margin:0 auto;line-height:1.6">
+            Scan a wallet to see its DeFi risk surface — liquidation distances, protocol concentration, and oracle/counterparty dependencies.
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- Help FAB -->
+<button class="help-fab" id="helpBtn" aria-label="Open How to Use">?</button>
+
+<!-- Help Modal -->
+<div id="helpModal" class="help-modal" role="dialog" aria-modal="true"
+     aria-labelledby="helpModalTitle" hidden>
+  <div class="help-backdrop" id="helpBackdrop"></div>
+  <div class="help-panel" role="document">
+    <div class="help-hdr">
+      <h2 id="helpModalTitle" class="help-title">📖 How to Use This Tool</h2>
+      <button class="help-close" id="helpClose" aria-label="Close">✕</button>
+    </div>
+    <p class="help-intro">
+      <strong>Read-only mode.</strong> No wallet connection, signature, or private key is ever needed.
+      Paste any public EVM address or ENS name to inspect its token approvals.
+    </p>
+    <div class="help-acc" id="helpAcc">
+
+      <div class="help-item">
+        <button class="help-item-btn" aria-expanded="true" aria-controls="hs1" id="hs1-btn">
+          <span class="help-num">1</span><span class="help-lbl">Getting Started</span><span class="help-chev">▾</span>
+        </button>
+        <div class="help-body" id="hs1" role="region" aria-labelledby="hs1-btn">
+          <p>Paste a wallet address (starting with <code>0x</code>) or an ENS name like <code>vitalik.eth</code>
+          into the search bar. The tool resolves ENS automatically.</p>
+          <p>Get a free Etherscan API key at
+          <a href="https://etherscan.io/myapikey" target="_blank" rel="noopener">etherscan.io/myapikey</a>
+          to avoid rate-limit errors when scanning.</p>
+          <p>Select one or more chains to scan, then click <strong>Scan Approvals</strong>.</p>
+        </div>
+      </div>
+
+      <div class="help-item">
+        <button class="help-item-btn" aria-expanded="false" aria-controls="hs2" id="hs2-btn">
+          <span class="help-num">2</span><span class="help-lbl">Understanding Risk Badges</span><span class="help-chev">▾</span>
+        </button>
+        <div class="help-body help-body--col" id="hs2" role="region" aria-labelledby="hs2-btn">
+          <div class="help-badge-list">
+            <div class="help-badge-row">
+              <span class="badge b-unlimited" style="flex-shrink:0">⚠ Unlimited</span>
+              <span>The app has no spending cap — it can transfer all of that token at any time. Highest risk. Revoke unless the app is actively in use.</span>
+            </div>
+            <div class="help-badge-row">
+              <span class="badge b-stale" style="flex-shrink:0">🕐 Stale</span>
+              <span>The approval was granted more than 90 days ago. May be for an app you no longer use or trust.</span>
+            </div>
+            <div class="help-badge-row">
+              <span class="badge b-unknown" style="flex-shrink:0">? Unknown</span>
+              <span>The spender address has no public name or label. Could be legitimate or could be a scam — investigate.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="help-item">
+        <button class="help-item-btn" aria-expanded="false" aria-controls="hs3" id="hs3-btn">
+          <span class="help-num">3</span><span class="help-lbl">How to Revoke an Approval</span><span class="help-chev">▾</span>
+        </button>
+        <div class="help-body help-body--col" id="hs3" role="region" aria-labelledby="hs3-btn">
+          <ol>
+            <li>Find the row you want to remove in the approvals table.</li>
+            <li>Click the <strong>Revoke ↗</strong> button — this opens
+            <a href="https://revoke.cash" target="_blank" rel="noopener">Revoke.cash</a> in a new tab,
+            pre-filled with the correct token and spender.</li>
+            <li>Connect your wallet on Revoke.cash and confirm the revocation. A small gas fee applies.</li>
+          </ol>
+          <div class="tip" style="margin-top:12px">
+            Revoking only removes <em>future</em> spending permission — it does not affect funds already in the app.
+          </div>
+        </div>
+      </div>
+
+      <div class="help-item">
+        <button class="help-item-btn" aria-expanded="false" aria-controls="hs4" id="hs4-btn">
+          <span class="help-num">4</span><span class="help-lbl">Sorting &amp; Filtering</span><span class="help-chev">▾</span>
+        </button>
+        <div class="help-body help-body--col" id="hs4" role="region" aria-labelledby="hs4-btn">
+          <p>Click any column header to sort the table by that column. Click again to reverse the order.</p>
+          <p>The default sort puts the riskiest approvals first: <strong>Unlimited</strong> approvals appear before
+          <strong>Stale</strong> ones, which appear before low-risk approvals.</p>
+        </div>
+      </div>
+
+    </div>
+    <div class="help-footer">
+      <p>All data is public blockchain information. Nothing private is accessed or stored.</p>
+      <button class="help-close-btn" id="helpCloseBtn">Got it, close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════════════════════════
+   CONFIG
+═══════════════════════════════════════════════════════════════════ */
+const APPROVAL_TOPIC0 = '0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925';
+const STALE_DAYS = 90;
+const FETCH_TIMEOUT = 30000;
+const TOK_BATCH = 8;
+const TOK_DELAY = 250;
+
+const CHAINS = {
+  ethereum: { id:'ethereum', name:'Ethereum',  emoji:'⟠', chainId:1,
+    apiUrl:'https://api.etherscan.io/api',           rpc:'https://eth.llamarpc.com',
+    explorer:'https://etherscan.io', sel:true },
+  arbitrum: { id:'arbitrum', name:'Arbitrum',  emoji:'🔵', chainId:42161,
+    apiUrl:'https://api.arbiscan.io/api',             rpc:'https://arb1.arbitrum.io/rpc',
+    explorer:'https://arbiscan.io', sel:false },
+  base:     { id:'base',     name:'Base',      emoji:'🔷', chainId:8453,
+    apiUrl:'https://api.basescan.org/api',            rpc:'https://mainnet.base.org',
+    explorer:'https://basescan.org', sel:false },
+  optimism: { id:'optimism', name:'Optimism',  emoji:'🔴', chainId:10,
+    apiUrl:'https://api-optimistic.etherscan.io/api', rpc:'https://mainnet.optimism.io',
+    explorer:'https://optimistic.etherscan.io', sel:false },
+  polygon:  { id:'polygon',  name:'Polygon',   emoji:'🟣', chainId:137,
+    apiUrl:'https://api.polygonscan.com/api',         rpc:'https://polygon-rpc.com',
+    explorer:'https://polygonscan.com', sel:false },
+  bsc:      { id:'bsc',      name:'BNB Chain', emoji:'🟡', chainId:56,
+    apiUrl:'https://api.bscscan.com/api',             rpc:'https://bsc-dataseed.binance.org',
+    explorer:'https://bscscan.com', sel:false }
+};
+
+/* ═══════════════════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════════════════ */
+let selectedChains = new Set();
+let sortCol = 'risk';
+let sortDir = 'desc';
+let lastApprovals = []; // kept for risk surface oracle inference
+
+/* ═══════════════════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  buildChainGrid();
+  restoreInputs();
+  initHelpModal();
+
+  document.getElementById('scanBtn').addEventListener('click', startScan);
+  document.getElementById('retryBtn').addEventListener('click', startScan);
+  document.getElementById('instrToggle').addEventListener('click', toggleInstr);
+
+  document.getElementById('walletInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') startScan();
+  });
+});
+
+function buildChainGrid() {
+  const grid = document.getElementById('chainGrid');
+  Object.values(CHAINS).forEach(c => {
+    if (c.sel) selectedChains.add(c.id);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chain-btn' + (c.sel ? ' sel' : '');
+    btn.dataset.cid = c.id;
+    btn.innerHTML = `<span>${c.emoji}</span><span>${c.name}</span>`;
+    btn.addEventListener('click', () => {
+      if (selectedChains.has(c.id)) {
+        if (selectedChains.size === 1) return;
+        selectedChains.delete(c.id);
+        btn.classList.remove('sel');
+      } else {
+        selectedChains.add(c.id);
+        btn.classList.add('sel');
+      }
+    });
+    grid.appendChild(btn);
+  });
+}
+
+function restoreInputs() {
+  const addr = localStorage.getItem('aps_addr');
+  const key  = localStorage.getItem('aps_key');
+  if (addr) document.getElementById('walletInput').value = addr;
+  if (key)  document.getElementById('apiKeyInput').value = key;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   INSTRUCTIONS
+═══════════════════════════════════════════════════════════════════ */
+function toggleInstr() {
+  const body = document.getElementById('instrBody');
+  const chev = document.getElementById('instrChev');
+  const open = body.classList.toggle('open');
+  chev.textContent = open ? '▴' : '▾';
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   UI HELPERS
+═══════════════════════════════════════════════════════════════════ */
+function show(id)  { document.getElementById(id).style.display = 'block'; }
+function hide(id)  { document.getElementById(id).style.display = 'none'; }
+
+function setLoading(text, detail) {
+  document.getElementById('loadingText').textContent   = text   || 'Loading…';
+  document.getElementById('loadingDetail').textContent = detail || '';
+  show('loadingPanel');
+}
+function setProgress(pct) {
+  document.getElementById('progressBar').style.width = Math.min(100, pct) + '%';
+}
+function hideLoading() { hide('loadingPanel'); }
+
+function showErr(title, msg) {
+  document.getElementById('errTitle').textContent = title;
+  document.getElementById('errMsg').textContent   = msg;
+  show('errorPanel');
+}
+function clearErr() {
+  hide('errorPanel');
+  const b = document.getElementById('addrErrBanner');
+  b.style.display = 'none'; b.textContent = '';
+}
+function showInlineErr(msg) {
+  const b = document.getElementById('addrErrBanner');
+  b.style.display = 'block'; b.textContent = '⚠ ' + msg;
+  document.getElementById('walletInput').classList.add('err');
+}
+
+function resetResults() {
+  hide('resultsPanel'); hide('emptyPanel');
+  document.getElementById('walletInput').classList.remove('err');
+}
+
+function setScanBtn(scanning) {
+  const btn = document.getElementById('scanBtn');
+  btn.disabled = scanning;
+  btn.innerHTML = scanning
+    ? '<span class="spinner" style="width:18px;height:18px;border-width:2px;margin:0"></span><span>Scanning…</span>'
+    : '<span>🔍</span><span>Scan Approvals</span>';
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   MAIN SCAN ORCHESTRATION
+═══════════════════════════════════════════════════════════════════ */
+async function startScan() {
+  const rawInput = document.getElementById('walletInput').value.trim();
+  const apiKey   = document.getElementById('apiKeyInput').value.trim();
+
+  clearErr();
+  resetResults();
+  hideLoading();
+
+  if (!rawInput) { showInlineErr('Please enter a wallet address or ENS name.'); return; }
+
+  setScanBtn(true);
+  setLoading('Resolving address…', '');
+  setProgress(5);
+
+  // Persist inputs
+  localStorage.setItem('aps_addr', rawInput);
+  if (apiKey) localStorage.setItem('aps_key', apiKey);
+
+  /* ── 1. Resolve address ── */
+  let address, ensName = null;
+  try {
+    const res = await resolveAddress(rawInput);
+    address = res.address;
+    ensName = res.ensName;
+  } catch (err) {
+    hideLoading(); setScanBtn(false);
+    showInlineErr(err.message);
+    return;
+  }
+
+  displayAddressBanner(address, ensName);
+  setLoading('Fetching approval events…', 'This may take a few seconds per chain.');
+  setProgress(15);
+
+  const chains = Array.from(selectedChains).map(id => CHAINS[id]);
+  const allApprovals = [];
+  const chainErrors  = [];
+
+  /* ── 2. Scan each chain ── */
+  for (let i = 0; i < chains.length; i++) {
+    const chain = chains[i];
+    setLoading(`Scanning ${chain.name}…`, `Chain ${i+1} of ${chains.length}`);
+    setProgress(15 + (i / chains.length) * 55);
+    try {
+      const appr = await scanChain(address, chain, apiKey);
+      allApprovals.push(...appr);
+    } catch (err) {
+      chainErrors.push({ chain, error: err.message });
+    }
+  }
+
+  /* ── 3. Enrich with token info ── */
+  setLoading('Fetching token information…', `${allApprovals.length} approval(s) found.`);
+  setProgress(75);
+  await enrichTokenInfo(allApprovals);
+  setProgress(95);
+
+  /* ── 4. Render ── */
+  hideLoading();
+  setScanBtn(false);
+
+  if (allApprovals.length === 0 && chainErrors.length === 0) {
+    show('emptyPanel');
+    renderStats(0, 0, 0);
+    show('resultsPanel');
+    return;
+  }
+
+  renderAll(allApprovals, chainErrors);
+  setProgress(100);
+  // Kick off risk surface computation in the background (non-blocking)
+  rsComputeSurface(address).catch(() => {});
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ADDRESS RESOLUTION
+═══════════════════════════════════════════════════════════════════ */
+async function resolveAddress(input) {
+  if (ethers.utils.isAddress(input)) {
+    return { address: ethers.utils.getAddress(input), ensName: null };
+  }
+  if (/\.eth$/i.test(input)) {
+    const provider = new ethers.providers.JsonRpcProvider('https://cloudflare-eth.com');
+    let resolved;
+    try {
+      resolved = await withTimeout(provider.resolveName(input.toLowerCase()), 15000);
+    } catch (e) {
+      throw new Error(`ENS lookup failed: ${e.message}`);
+    }
+    if (!resolved) throw new Error(`ENS name "${input}" did not resolve to an address.`);
+    return { address: ethers.utils.getAddress(resolved), ensName: input.toLowerCase() };
+  }
+  throw new Error('Input must be a 0x Ethereum address or an ENS .eth name.');
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CHAIN SCANNER
+═══════════════════════════════════════════════════════════════════ */
+async function scanChain(owner, chain, apiKey) {
+  const logs = await fetchApprovalLogs(owner, chain, apiKey);
+  return processLogs(logs, owner, chain);
+}
+
+async function fetchApprovalLogs(owner, chain, apiKey) {
+  // topic1 = owner padded to 32 bytes
+  const topic1 = '0x' + '0'.repeat(24) + owner.slice(2).toLowerCase();
+  const params = new URLSearchParams({
+    module:    'logs',
+    action:    'getLogs',
+    fromBlock: '0',
+    toBlock:   'latest',
+    topic0:    APPROVAL_TOPIC0,
+    topic1
+  });
+  if (apiKey) params.set('apikey', apiKey);
+
+  const url  = `${chain.apiUrl}?${params}`;
+  let resp;
+  try {
+    resp = await withTimeout(fetch(url), FETCH_TIMEOUT);
+  } catch (e) {
+    throw new Error(`Network error on ${chain.name}: ${e.message}`);
+  }
+  if (!resp.ok) throw new Error(`HTTP ${resp.status} from ${chain.name} Etherscan API`);
+
+  const data = await resp.json();
+
+  // "No records found" is a success — empty list
+  if (data.status === '0' && data.message === 'No records found') return [];
+  if (data.status === '0') {
+    const msg = typeof data.result === 'string' ? data.result : (data.message || 'API error');
+    if (msg.toLowerCase().includes('rate limit')) {
+      throw new Error(`Rate limit reached on ${chain.name}. Add a free Etherscan API key to scan faster.`);
+    }
+    throw new Error(msg);
+  }
+  if (!Array.isArray(data.result)) throw new Error('Unexpected response from API');
+
+  // Note if results may be truncated (Etherscan returns max 1000 per call)
+  if (data.result.length >= 1000) {
+    console.warn(`[ApprovalScanner] ${chain.name}: got 1000 logs — results may be truncated.`);
+  }
+
+  return data.result;
+}
+
+function processLogs(rawLogs, owner, chain) {
+  // Parse each raw log
+  const parsed = [];
+  for (const log of rawLogs) {
+    try {
+      const tokenAddress = ethers.utils.getAddress(log.address);
+      const spender      = ethers.utils.getAddress('0x' + log.topics[2].slice(26));
+      const amount       = ethers.BigNumber.from(log.data);
+      const blockNumber  = parseInt(log.blockNumber, 16);
+      const timestamp    = parseInt(log.timeStamp, 16);
+      parsed.push({ tokenAddress, spender, amount, blockNumber, timestamp });
+    } catch (_) { /* skip malformed log */ }
+  }
+
+  // Keep only LATEST event per (token, spender) pair
+  const latest = new Map();
+  for (const e of parsed) {
+    const k = `${e.tokenAddress}:${e.spender}`;
+    const ex = latest.get(k);
+    if (!ex || e.blockNumber > ex.blockNumber) latest.set(k, e);
+  }
+
+  // Build final approval objects
+  const now = Date.now();
+  const active = [];
+  for (const e of latest.values()) {
+    if (e.amount.isZero()) continue; // revoked (amount set to 0)
+
+    const isUnlimited = e.amount.eq(ethers.constants.MaxUint256);
+    const ageDays     = Math.floor((now - e.timestamp * 1000) / 86400000);
+    const isStale     = ageDays > STALE_DAYS;
+    const revokeUrl   = `https://revoke.cash/address/${owner}?chainId=${chain.chainId}` +
+                        `&token=${e.tokenAddress}&spender=${e.spender}`;
+
+    active.push({
+      owner,
+      tokenAddress: e.tokenAddress,
+      spender:      e.spender,
+      amount:       e.amount,
+      timestamp:    e.timestamp,
+      blockNumber:  e.blockNumber,
+      chain,
+      isUnlimited,
+      ageDays,
+      isStale,
+      revokeUrl,
+      tokenInfo: null
+    });
+  }
+  return active;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TOKEN INFO ENRICHMENT (batched RPC)
+═══════════════════════════════════════════════════════════════════ */
+async function enrichTokenInfo(approvals) {
+  if (!approvals.length) return;
+
+  // Group unique tokens per chain
+  const byChain = new Map();
+  for (const a of approvals) {
+    if (!byChain.has(a.chain.id)) byChain.set(a.chain.id, new Set());
+    byChain.get(a.chain.id).add(a.tokenAddress);
+  }
+
+  const cache = new Map(); // `chainId:tokenAddr` → {name,symbol,decimals}
+
+  for (const [chainId, tokenSet] of byChain) {
+    const provider = new ethers.providers.JsonRpcProvider(CHAINS[chainId].rpc);
+    const addrs    = Array.from(tokenSet);
+
+    for (let i = 0; i < addrs.length; i += TOK_BATCH) {
+      const batch = addrs.slice(i, i + TOK_BATCH);
+      const infos = await Promise.all(batch.map(a => fetchTokenInfo(a, provider)));
+      batch.forEach((a, idx) => cache.set(`${chainId}:${a}`, infos[idx]));
+      if (i + TOK_BATCH < addrs.length) await sleep(TOK_DELAY);
+    }
+  }
+
+  for (const a of approvals) {
+    a.tokenInfo = cache.get(`${a.chain.id}:${a.tokenAddress}`) ||
+                  { name: 'Unknown Token', symbol: '???', decimals: 18 };
+  }
+}
+
+async function fetchTokenInfo(addr, provider) {
+  const iface = new ethers.utils.Interface([
+    'function name() view returns (string)',
+    'function symbol() view returns (string)',
+    'function decimals() view returns (uint8)'
+  ]);
+  const c = new ethers.Contract(addr, iface, provider);
+  try {
+    const [name, symbol, decimals] = await Promise.all([
+      c.name().catch(() => null),
+      c.symbol().catch(() => null),
+      c.decimals().catch(() => 18)
+    ]);
+    return {
+      name:     name     || truncAddr(addr),
+      symbol:   symbol   || addr.slice(0, 6),
+      decimals: (typeof decimals === 'number' && decimals >= 0 && decimals <= 77) ? decimals : 18
+    };
+  } catch (_) {
+    return { name: truncAddr(addr), symbol: '???', decimals: 18 };
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   RENDER
+═══════════════════════════════════════════════════════════════════ */
+function displayAddressBanner(address, ensName) {
+  const el = document.getElementById('resolvedAddrDisplay');
+  if (ensName) {
+    el.innerHTML = `<div class="addr-ens">${esc(ensName)}</div>` +
+                   `<div class="addr-val">${address}</div>`;
+  } else {
+    el.innerHTML = `<div class="addr-val">${address}</div>`;
+  }
+  document.getElementById('scanTs').textContent =
+    'Scanned ' + new Date().toLocaleTimeString();
+}
+
+function renderStats(total, unlimited, stale) {
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="stat-card ${unlimited > 0 ? 'danger' : ''}">
+      <div class="stat-v">${total}</div>
+      <div class="stat-l">Active Approvals</div>
+    </div>
+    <div class="stat-card ${unlimited > 0 ? 'danger' : ''}">
+      <div class="stat-v">${unlimited}</div>
+      <div class="stat-l">Unlimited ⚠</div>
+    </div>
+    <div class="stat-card ${stale > 0 ? 'warn' : ''}">
+      <div class="stat-v">${stale}</div>
+      <div class="stat-l">Stale &gt;90d</div>
+    </div>`;
+}
+
+function renderAll(approvals, chainErrors) {
+  lastApprovals = approvals; // store for risk surface
+  const unlimited = approvals.filter(a => a.isUnlimited).length;
+  const stale     = approvals.filter(a => a.isStale).length;
+
+  renderStats(approvals.length, unlimited, stale);
+
+  // Chain error notices
+  const notices = document.getElementById('chainNotices');
+  notices.innerHTML = '';
+  chainErrors.forEach(({ chain, error }) => {
+    const d = document.createElement('div');
+    d.className = 'tip warn-tip';
+    d.style.marginBottom = '10px';
+    d.innerHTML = `⚠ <strong>${esc(chain.name)}</strong> scan failed: ${esc(error)}`;
+    notices.appendChild(d);
+  });
+
+  const area = document.getElementById('tableArea');
+  area.innerHTML = '';
+
+  if (approvals.length === 0) {
+    show('emptyPanel');
+    show('resultsPanel');
+    return;
+  }
+
+  // Truncation warning
+  if (approvals.length >= 1000) {
+    const warn = document.createElement('div');
+    warn.className = 'tip warn-tip';
+    warn.style.marginBottom = '10px';
+    warn.textContent = '⚠ Over 1,000 approval events found — results may be truncated. ' +
+      'For complete results visit Revoke.cash directly.';
+    area.appendChild(warn);
+  }
+
+  // Default sort: unlimited first → stale → newest
+  const sorted = defaultSort(approvals);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'card';
+  wrap.style.cssText = 'padding:0;overflow:hidden';
+
+  const scroller = document.createElement('div');
+  scroller.className = 'tbl-wrap';
+
+  const tbl = document.createElement('table');
+  tbl.className = 'tbl';
+  tbl.id = 'aTbl';
+
+  tbl.innerHTML = `<thead>
+    <tr>
+      <th data-col="token">Token</th>
+      <th data-col="spender">Spender</th>
+      <th data-col="amount" class="col-amt">Approved Amount</th>
+      <th data-col="age">Age</th>
+      <th data-col="risk" class="sort-desc">Risk</th>
+      <th data-col="chain" class="col-chain">Chain</th>
+      <th class="no-sort">Action</th>
+    </tr>
+  </thead>
+  <tbody id="aTbody"></tbody>`;
+
+  tbl.querySelectorAll('th[data-col]').forEach(th =>
+    th.addEventListener('click', () => doSort(th.dataset.col, tbl))
+  );
+
+  const tbody = tbl.querySelector('tbody');
+  sorted.forEach(a => tbody.appendChild(buildRow(a)));
+
+  scroller.appendChild(tbl);
+  wrap.appendChild(scroller);
+  area.appendChild(wrap);
+
+  show('resultsPanel');
+}
+
+function buildRow(a) {
+  const tr = document.createElement('tr');
+  // Data attributes for sorting
+  tr.dataset.token   = (a.tokenInfo?.symbol || '').toLowerCase();
+  tr.dataset.spender = a.spender.toLowerCase();
+  tr.dataset.amount  = a.isUnlimited ? '9'.repeat(20) : a.amount.toString();
+  tr.dataset.age     = a.ageDays;
+  tr.dataset.risk    = (a.isUnlimited ? 2 : 0) + (a.isStale ? 1 : 0);
+  tr.dataset.chain   = a.chain.name.toLowerCase();
+
+  // Badges
+  let badges = '';
+  if (a.isUnlimited) badges += `<span class="badge b-unlimited">⚠ Unlimited</span> `;
+  if (a.isStale)     badges += `<span class="badge b-stale">🕐 Stale</span> `;
+  if (!badges)       badges  = `<span class="badge b-safe">✓ Limited</span>`;
+
+  // Amount display
+  const amtHtml = a.isUnlimited
+    ? `<span class="amt-unlimited">Unlimited</span>`
+    : `<span class="amt-limited">${fmtAmount(a.amount, a.tokenInfo?.decimals ?? 18, a.tokenInfo?.symbol ?? '')}</span>`;
+
+  // Age display
+  const ageClass = a.isStale ? ' class="age-stale"' : '';
+  const ageText  = fmtAge(a.ageDays);
+
+  // Token icon initials
+  const sym = (a.tokenInfo?.symbol || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 3);
+
+  // Explorer link for spender
+  const spenderExplorer = `${a.chain.explorer}/address/${a.spender}`;
+
+  tr.innerHTML = `
+    <td>
+      <div class="tok-cell">
+        <div class="tok-icon">${esc(sym)}</div>
+        <div>
+          <div class="tok-sym">${esc(a.tokenInfo?.symbol || '???')}</div>
+          <a href="${a.chain.explorer}/token/${a.tokenAddress}" target="_blank" rel="noopener"
+             class="tok-addr" title="${a.tokenAddress}">${truncAddr(a.tokenAddress)}</a>
+        </div>
+      </div>
+    </td>
+    <td>
+      <a href="${spenderExplorer}" target="_blank" rel="noopener"
+         class="spdr-name" title="${a.spender}">${truncAddr(a.spender)}</a>
+      <div class="spdr-addr">${a.spender.toLowerCase()}</div>
+    </td>
+    <td class="col-amt">${amtHtml}</td>
+    <td${ageClass}>${ageText}</td>
+    <td><div class="risk-col">${badges}</div></td>
+    <td class="col-chain"><span class="badge b-chain">${a.chain.emoji} ${a.chain.name}</span></td>
+    <td>
+      <a href="${esc(a.revokeUrl)}" target="_blank" rel="noopener noreferrer" class="revoke-btn"
+         title="Open on Revoke.cash to revoke this approval">Revoke ↗</a>
+    </td>`;
+  return tr;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SORTING
+═══════════════════════════════════════════════════════════════════ */
+function defaultSort(arr) {
+  return [...arr].sort((a, b) => {
+    if (a.isUnlimited !== b.isUnlimited) return a.isUnlimited ? -1 : 1;
+    if (a.isStale     !== b.isStale)     return a.isStale     ? -1 : 1;
+    return b.ageDays - a.ageDays;
+  });
+}
+
+function doSort(col, tbl) {
+  const thead = tbl.querySelector('thead');
+  const tbody = tbl.querySelector('tbody');
+
+  if (sortCol === col) {
+    sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  } else {
+    sortCol = col;
+    sortDir = ['age', 'amount', 'risk'].includes(col) ? 'desc' : 'asc';
+  }
+
+  thead.querySelectorAll('th[data-col]').forEach(th => {
+    th.classList.remove('sort-asc', 'sort-desc');
+    if (th.dataset.col === col) th.classList.add(`sort-${sortDir}`);
+  });
+
+  const rows = Array.from(tbody.querySelectorAll('tr'));
+  rows.sort((a, b) => {
+    const av = a.dataset[col] || '';
+    const bv = b.dataset[col] || '';
+    const an = parseFloat(av), bn = parseFloat(bv);
+    let cmp;
+    if (!isNaN(an) && !isNaN(bn)) {
+      cmp = an - bn;
+    } else {
+      cmp = av.localeCompare(bv, undefined, { sensitivity: 'base' });
+    }
+    return sortDir === 'asc' ? cmp : -cmp;
+  });
+  rows.forEach(r => tbody.appendChild(r));
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   HELP MODAL
+═══════════════════════════════════════════════════════════════════ */
+function initHelpModal() {
+  const modal    = document.getElementById('helpModal');
+  const backdrop = document.getElementById('helpBackdrop');
+  const openBtn  = document.getElementById('helpBtn');
+  const closeX   = document.getElementById('helpClose');
+  const closeBtn = document.getElementById('helpCloseBtn');
+  const acc      = document.getElementById('helpAcc');
+
+  function openModal() {
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    modal.removeAttribute('aria-hidden');
+    const first = acc.querySelector('.help-item-btn');
+    if (first) first.focus();
+  }
+  function closeModal() {
+    modal.hidden = true;
+    document.body.style.overflow = '';
+    modal.setAttribute('aria-hidden', 'true');
+    openBtn.focus();
+  }
+
+  openBtn.addEventListener('click',  openModal);
+  closeX.addEventListener('click',   closeModal);
+  closeBtn.addEventListener('click', closeModal);
+  backdrop.addEventListener('click', closeModal);
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !modal.hidden) closeModal();
+  });
+
+  // Focus trap
+  modal.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const focusable = [...modal.querySelectorAll(
+      'button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])'
+    )].filter(el => !el.disabled && el.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0], last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+
+  // Accordion
+  acc.addEventListener('click', e => {
+    const btn = e.target.closest('.help-item-btn');
+    if (!btn) return;
+    const isOpen = btn.getAttribute('aria-expanded') === 'true';
+    const body   = document.getElementById(btn.getAttribute('aria-controls'));
+    if (!body) return;
+    btn.setAttribute('aria-expanded', String(!isOpen));
+    body.classList.toggle('help-body--col', isOpen);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   UTILITIES
+═══════════════════════════════════════════════════════════════════ */
+function esc(str) {
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function truncAddr(addr) {
+  if (!addr || addr.length < 12) return addr;
+  return addr.slice(0, 6) + '…' + addr.slice(-4);
+}
+
+function fmtAmount(bn, decimals, symbol) {
+  try {
+    const s = ethers.utils.formatUnits(bn, decimals);
+    const n = parseFloat(s);
+    let formatted;
+    if      (n >= 1e12) formatted = (n / 1e12).toFixed(2) + 'T';
+    else if (n >= 1e9)  formatted = (n / 1e9).toFixed(2)  + 'B';
+    else if (n >= 1e6)  formatted = (n / 1e6).toFixed(2)  + 'M';
+    else if (n >= 1e3)  formatted = n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    else                formatted = n.toFixed(n < 0.01 ? 6 : 4);
+    return formatted + (symbol ? ' ' + symbol : '');
+  } catch (_) {
+    return bn.toString().slice(0, 12) + '…';
+  }
+}
+
+function fmtAge(days) {
+  if (days === 0)    return 'Today';
+  if (days === 1)    return '1 day ago';
+  if (days < 30)     return `${days} days ago`;
+  if (days < 365)    return `${Math.floor(days / 30)} mo ago`;
+  const y = Math.floor(days / 365);
+  return `${y} yr${y > 1 ? 's' : ''} ago`;
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, rej) => setTimeout(() => rej(new Error(`Request timed out after ${ms/1000}s`)), ms))
+  ]);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   VIEW TABS
+═══════════════════════════════════════════════════════════════════ */
+function initViewTabs() {
+  document.querySelectorAll('.view-tab').forEach(btn => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
+  });
+}
+
+function switchView(view) {
+  document.querySelectorAll('.view-tab').forEach(b =>
+    b.classList.toggle('view-tab--active', b.dataset.view === view));
+  const inner = document.querySelector('.inner');
+  if (!inner) return;
+  inner.classList.toggle('feed-active', view === 'feed');
+  inner.classList.toggle('risk-active', view === 'risk');
+  if (view === 'feed') {
+    if (feedState.resolvedAddress && !feedState.polling) startFeedPoll();
+  } else if (view === 'risk') {
+    const addr = feedState.resolvedAddress;
+    if (addr && rsSurfaceState.address !== addr) rsComputeSurface(addr).catch(() => {});
+  }
+}
+
+function showViewTabs() {
+  const nav = document.getElementById('viewTabs');
+  if (nav) nav.style.display = '';
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TRANSACTION FEED — CONSTANTS
+═══════════════════════════════════════════════════════════════════ */
+const FEED_POLL_MS  = 30_000;
+const FEED_TX_LIMIT = 10;
+
+// Lowercase contract address → { p: protocol name, a: action category }
+const KNOWN_PROTOCOLS = {
+  '0xe592427a0aece92de3edee1f18e0157c05861564': { p:'Uniswap v3',    a:'swap'    },
+  '0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45': { p:'Uniswap v3',    a:'swap'    },
+  '0x3fc91a3afd70395cd496c647d5a6cc9d4b2b7fad': { p:'Uniswap v3',    a:'swap'    },
+  '0x1111111254eeb25477b68fb85ed929f73a960582': { p:'1inch v5',      a:'swap'    },
+  '0x1111111254fb6c44bac0bed2854e76f90643097d': { p:'1inch v4',      a:'swap'    },
+  '0x111111125421ca6dc452d289314280a0f8842a65': { p:'1inch v6',      a:'swap'    },
+  '0xd51a44d3fae010294c616388b506acda1bfaae46': { p:'Curve',         a:'swap'    },
+  '0xbebc44782c7db0a1a60cb6fe97d0b483032ff1c7': { p:'Curve',         a:'swap'    },
+  '0xa5407eae9ba41422680e2e00537571bcc53efbfd': { p:'Curve',         a:'swap'    },
+  '0x99a58482bd75cbab83b27ec03ca68ff489b5788f': { p:'Curve',         a:'swap'    },
+  '0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2': { p:'Aave v3',       a:'lending' },
+  '0x794a61358d6845594f94dc1db02a252b5b4814ad': { p:'Aave v3',       a:'lending' },
+  '0xa97684ead0e402dc232d5a977953df7ecbab3cdb': { p:'Aave v3',       a:'lending' },
+  '0x9bc3e1bfb5c14b1cb02e9b0b18b9f7fef0b32a88': { p:'Aave v3',       a:'lending' },
+  '0x7d2768de32b0b80b7a3454c06bdac94a69ddc7a9': { p:'Aave v2',       a:'lending' },
+  '0xc3d688b66703497daa19211eedff47f25384cdc3': { p:'Compound v3',   a:'lending' },
+  '0x9c4ec768c28520b50860ea7a15bd7213a9ff58bf': { p:'Compound v3',   a:'lending' },
+  '0x3d9819210a31b4961b30ef54be2aed79b9c9cd3b': { p:'Compound v2',   a:'lending' },
+  '0xae7ab96520de3a18e5e111b5eaab095312d7fe84': { p:'Lido',          a:'stake'   },
+  '0x889edc2edab5f40e902b864ad4d7ade8e412f9b1': { p:'Lido',          a:'stake'   },
+  '0x00000000000000adc04c56bf30ac9d3c0aaf14dc': { p:'OpenSea',       a:'nft'     },
+  '0x0000000000000068f116a894984e2db1123eb395': { p:'OpenSea',       a:'nft'     },
+  '0x29469395eaf6f95920e59f858042f0e28d98a20b': { p:'Blur',          a:'nft'     },
+  '0x74312363e45dcaba76c59ec49a13aa114034c39b': { p:'X2Y2',          a:'nft'     },
+  '0x50c1a2ea0a861a967d9d0ffe2ae4012c2e053804': { p:'Yearn',         a:'supply'  },
+  '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48': { p:'USDC',          a:'token'   },
+};
+
+// 4-byte selector → { t: type, i: icon, v: verb }
+const SELECTORS = {
+  '0x095ea7b3': { t:'approve',  i:'✍️',  v:'Approved'  },
+  '0xa9059cbb': { t:'transfer', i:'📤',  v:'Sent'       },
+  '0x23b872dd': { t:'transfer', i:'📤',  v:'Transferred'},
+  '0x38ed1739': { t:'swap',     i:'🔄',  v:'Swapped'    },
+  '0x7ff36ab5': { t:'swap',     i:'🔄',  v:'Swapped'    },
+  '0x18cbafe5': { t:'swap',     i:'🔄',  v:'Swapped'    },
+  '0x5ae401dc': { t:'swap',     i:'🔄',  v:'Swapped'    },
+  '0x04e45aaf': { t:'swap',     i:'🔄',  v:'Swapped'    },
+  '0xb858183f': { t:'swap',     i:'🔄',  v:'Swapped'    },
+  '0x12aa3caf': { t:'swap',     i:'🔄',  v:'Swapped'    },
+  '0x2e95b6c8': { t:'swap',     i:'🔄',  v:'Swapped'    },
+  '0xe449022e': { t:'swap',     i:'🔄',  v:'Swapped'    },
+  '0x617ba037': { t:'supply',   i:'🏦',  v:'Supplied'   },
+  '0xe8eda9df': { t:'supply',   i:'🏦',  v:'Supplied'   },
+  '0x6e553f65': { t:'supply',   i:'🏦',  v:'Deposited'  },
+  '0x47e7ef24': { t:'supply',   i:'🏦',  v:'Deposited'  },
+  '0x474cf53d': { t:'supply',   i:'🏦',  v:'Supplied'   },
+  '0x69328dec': { t:'withdraw', i:'↩️',  v:'Withdrew'   },
+  '0x573ade81': { t:'withdraw', i:'↩️',  v:'Withdrew'   },
+  '0x2e1a7d4d': { t:'withdraw', i:'↩️',  v:'Withdrew'   },
+  '0xa415bcad': { t:'borrow',   i:'💸',  v:'Borrowed'   },
+  '0x563dd613': { t:'repay',    i:'✅',  v:'Repaid'     },
+  '0x2d2da806': { t:'repay',    i:'✅',  v:'Repaid'     },
+  '0x1e9a6950': { t:'stake',    i:'🔒',  v:'Staked'     },
+  '0xa1903eab': { t:'stake',    i:'🔒',  v:'Staked'     },
+  '0xa694fc3a': { t:'stake',    i:'🔒',  v:'Staked'     },
+  '0xd0e30db0': { t:'stake',    i:'🔒',  v:'Wrapped'    },
+};
+
+// Token address (lowercase) → { s: symbol, d: decimals }
+const FEED_TOKENS = {
+  '0xdac17f958d2ee523a2206206994597c13d831ec7': { s:'USDT',   d:6  },
+  '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48': { s:'USDC',   d:6  },
+  '0x6b175474e89094c44da98b954eedeac495271d0f': { s:'DAI',    d:18 },
+  '0x2260fac5e5542a773aa44fbcfedf7c193bc2c599': { s:'WBTC',   d:8  },
+  '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2': { s:'WETH',   d:18 },
+  '0x514910771af9ca656af840dff83e8264ecf986ca': { s:'LINK',   d:18 },
+  '0x1f9840a85d5af5bf1d1762f925bdaddc4201f984': { s:'UNI',    d:18 },
+  '0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9': { s:'AAVE',   d:18 },
+  '0xae7ab96520de3a18e5e111b5eaab095312d7fe84': { s:'stETH',  d:18 },
+  '0x5a98fcbea516cf06857215779fd812ca3bef1b32': { s:'LDO',    d:18 },
+  '0xd533a949740bb3306d119cc777fa900ba034cd52': { s:'CRV',    d:18 },
+  '0x4e3fbd56cd56c3e72c1403e103b45db9da5b9d2b': { s:'CVX',    d:18 },
+  '0xba100000625a3754423978a60c9317c58a424e3d': { s:'BAL',    d:18 },
+  '0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2': { s:'MKR',    d:18 },
+  '0x853d955acef822db058eb8505911ed77f175b99e': { s:'FRAX',   d:18 },
+  '0x7d1afa7b718fb893db30a3abc0cfc608aacfebb0': { s:'MATIC',  d:18 },
+  '0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c': { s:'WBNB',   d:18 },
+  '0x82af49447d8a07e3bd95bd0d56f35241523fbab1': { s:'WETH',   d:18 },
+  '0xff970a61a04b1ca14834a43f5de4533ebddb5cc8': { s:'USDC.e', d:6  },
+  '0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9': { s:'USDT',   d:6  },
+  '0xaf88d065e77c8cc2239327c5edb3a432268e5831': { s:'USDC',   d:6  },
+  '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913': { s:'USDC',   d:6  },
+  '0x50c5725949a6f0c72e6c4a641f24049a917db0cb': { s:'DAI',    d:18 },
+  '0x0d500b1d8e8ef31e21c99d1db9a6444d3adf1270': { s:'WMATIC', d:18 },
+  '0x4fabb145d64652a948d72533023f6e7a623c7c53': { s:'BUSD',   d:18 },
+  '0xe9e7cea3dedca5984780bafc599bd69add087d56': { s:'BUSD',   d:18 },
+  '0x55d398326f99059ff775485246999027b3197955': { s:'USDT',   d:18 },
+  '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d': { s:'USDC',   d:18 },
+};
+
+// Chain tag colors
+const CHAIN_COLORS = {
+  ethereum: { bg:'rgba(98,126,234,.15)',   c:'#818cf8' },
+  arbitrum: { bg:'rgba(40,160,240,.15)',   c:'#60a5fa' },
+  base:     { bg:'rgba(0,82,255,.12)',     c:'#6699ff' },
+  optimism: { bg:'rgba(255,4,32,.12)',     c:'#f87171' },
+  polygon:  { bg:'rgba(130,71,229,.15)',   c:'#c084fc' },
+  bsc:      { bg:'rgba(240,185,11,.15)',   c:'#fbbf24' },
+};
+
+const NATIVE_SYM = { ethereum:'ETH', arbitrum:'ETH', base:'ETH', optimism:'ETH', polygon:'MATIC', bsc:'BNB' };
+
+/* ═══════════════════════════════════════════════════════════════════
+   TRANSACTION FEED — STATE
+═══════════════════════════════════════════════════════════════════ */
+const feedState = {
+  resolvedAddress: null,
+  txs: [],
+  seenHashes: new Set(),
+  activeChain: 'all',
+  pollTimer: null,
+  cdTimer:   null,
+  cdLeft:    30,
+  polling:   false,
+  rateLimited: {},
+};
+
+/* ═══════════════════════════════════════════════════════════════════
+   TRANSACTION FEED — API
+═══════════════════════════════════════════════════════════════════ */
+function feedIsRateLimited(chainId) {
+  const t = feedState.rateLimited[chainId];
+  if (!t) return false;
+  if (Date.now() - t > 65_000) { delete feedState.rateLimited[chainId]; return false; }
+  return true;
+}
+
+async function feedFetchChain(address, chainId, apiKey) {
+  if (feedIsRateLimited(chainId)) return { chainId, txs:[], rl:true };
+  const chain = CHAINS[chainId];
+  const params = new URLSearchParams({
+    module:'account', action:'txlist', address,
+    startblock:'0', endblock:'99999999',
+    page:'1', offset:String(FEED_TX_LIMIT), sort:'desc',
+  });
+  if (apiKey) params.set('apikey', apiKey);
+  try {
+    const resp = await withTimeout(fetch(`${chain.apiUrl}?${params}`), FETCH_TIMEOUT);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    if (data.status === '0') {
+      const msg = String(data.result || data.message || '').toLowerCase();
+      if (msg.includes('rate limit') || msg.includes('max rate')) {
+        feedState.rateLimited[chainId] = Date.now();
+        return { chainId, txs:[], rl:true };
+      }
+      return { chainId, txs:[], rl:false };
+    }
+    return { chainId, txs: Array.isArray(data.result) ? data.result.slice(0, FEED_TX_LIMIT) : [], rl:false };
+  } catch(e) {
+    return { chainId, txs:[], rl:false, err:e.message };
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TRANSACTION FEED — DECODER
+═══════════════════════════════════════════════════════════════════ */
+function feedFmtAmt(hexStr, decimals) {
+  try {
+    const padded = hexStr.replace('0x','').padStart(64,'0').slice(-64);
+    const n = Number(BigInt('0x' + padded)) / Math.pow(10, decimals);
+    if (!isFinite(n) || n <= 0) return null;
+    if (n >= 1e9)  return (n/1e9).toFixed(2).replace(/\.?0+$/,'') + 'B';
+    if (n >= 1e6)  return (n/1e6).toFixed(2).replace(/\.?0+$/,'') + 'M';
+    if (n >= 1e3)  return n.toLocaleString('en-US',{maximumFractionDigits:2});
+    if (n >= 1)    return n.toFixed(4).replace(/\.?0+$/,'');
+    if (n >= 0.01) return n.toFixed(4).replace(/\.?0+$/,'');
+    return n.toFixed(6).replace(/\.?0+$/,'');
+  } catch { return null; }
+}
+
+function feedFmtEth(weiStr) {
+  try {
+    const n = Number(BigInt(weiStr || '0')) / 1e18;
+    if (n <= 0) return null;
+    if (n < 0.0001) return '< 0.0001';
+    if (n >= 1000) return n.toFixed(2);
+    if (n >= 1)    return n.toFixed(4).replace(/\.?0+$/,'');
+    return n.toFixed(6).replace(/\.?0+$/,'');
+  } catch { return null; }
+}
+
+function feedFmtTime(ts) {
+  const diff = Math.floor((Date.now() - Number(ts) * 1000) / 1000);
+  if (diff < 60)    return diff + 's ago';
+  if (diff < 3600)  return Math.floor(diff/60) + 'm ago';
+  if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
+  return new Date(Number(ts)*1000).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+}
+
+function feedFmtGas(tx, chainId) {
+  if (!tx.gasPrice || !tx.gasUsed) return null;
+  const cost = (Number(tx.gasPrice) * Number(tx.gasUsed)) / 1e18;
+  if (cost <= 0) return null;
+  const sym = NATIVE_SYM[chainId] || 'ETH';
+  return (cost < 0.000001 ? '< 0.000001' : cost.toFixed(6).replace(/0+$/,'')) + ' ' + sym;
+}
+
+function decodeFeedTx(tx, chainId) {
+  const input  = tx.input || '0x';
+  const to     = (tx.to || '').toLowerCase();
+  const sig    = input.length >= 10 ? input.slice(0,10).toLowerCase() : '0x';
+  const val    = tx.value || '0';
+  const ethAmt = feedFmtEth(val);
+  const native = NATIVE_SYM[chainId] || 'ETH';
+  const proto  = KNOWN_PROTOCOLS[to];
+  const meth   = SELECTORS[sig];
+
+  // ── Plain native transfer (no calldata)
+  if (!input || input === '0x') {
+    if (val !== '0' && val !== '') {
+      const dir = (tx.to||'').toLowerCase() === (feedState.resolvedAddress||'').toLowerCase();
+      return dir
+        ? { t:'transfer', i:'📥', text:`Received ${ethAmt} ${native} from ${truncAddr(tx.from)}` }
+        : { t:'transfer', i:'📤', text:`Sent ${ethAmt} ${native} to ${truncAddr(tx.to)}` };
+    }
+    return { t:'unknown', i:'📋', text:`Contract call to ${proto ? proto.p : truncAddr(to)}` };
+  }
+
+  // ── ERC-20 approve
+  if (sig === '0x095ea7b3') {
+    const spender   = '0x' + input.slice(34, 74);
+    const amtHex    = input.slice(74, 138);
+    const tok       = FEED_TOKENS[to];
+    const sym       = tok ? tok.s : truncAddr(to);
+    const spdrProto = KNOWN_PROTOCOLS[spender.toLowerCase()];
+    const spdrLabel = spdrProto ? spdrProto.p : truncAddr(spender);
+    const isUnlim   = /^f+$/i.test((amtHex||'').replace(/^0+/,'')) || amtHex === 'f'.repeat(64);
+    if (isUnlim) return { t:'approve', i:'✍️', text:`Approved unlimited ${sym} to ${spdrLabel}` };
+    const amt = tok ? feedFmtAmt(amtHex, tok.d) : null;
+    return { t:'approve', i:'✍️', text:`Approved ${amt ? amt+' ' : ''}${sym} to ${spdrLabel}` };
+  }
+
+  // ── ERC-20 transfer
+  if (sig === '0xa9059cbb') {
+    const recipient = '0x' + input.slice(34, 74);
+    const amtHex    = input.slice(74, 138);
+    const tok       = FEED_TOKENS[to];
+    const sym       = tok ? tok.s : truncAddr(to);
+    const amt       = tok ? feedFmtAmt(amtHex, tok.d) : null;
+    return { t:'transfer', i:'📤', text:`Sent ${amt ? amt+' ' : ''}${sym} to ${truncAddr(recipient)}` };
+  }
+
+  // ── Lido ETH staking
+  if (to === '0xae7ab96520de3a18e5e111b5eaab095312d7fe84' || sig === '0xa1903eab' || sig === '0x1e9a6950') {
+    return { t:'stake', i:'🔒', text: ethAmt ? `Staked ${ethAmt} ETH on Lido → stETH` : `Interacted with Lido` };
+  }
+
+  // ── WETH wrap/unwrap
+  if (to === '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2') {
+    if (sig === '0xd0e30db0') return { t:'stake',    i:'🔒', text: ethAmt ? `Wrapped ${ethAmt} ETH → WETH` : `Wrapped ETH → WETH` };
+    if (sig === '0x2e1a7d4d') return { t:'withdraw', i:'↩️', text:`Unwrapped WETH → ETH` };
+  }
+
+  // ── Aave / Compound lending actions
+  if (proto && proto.a === 'lending') {
+    const lendMap = {
+      '0x617ba037': { t:'supply',   i:'🏦', v:'Supplied'  },
+      '0x474cf53d': { t:'supply',   i:'🏦', v:'Supplied'  },
+      '0xe8eda9df': { t:'supply',   i:'🏦', v:'Supplied'  },
+      '0x6e553f65': { t:'supply',   i:'🏦', v:'Deposited' },
+      '0x47e7ef24': { t:'supply',   i:'🏦', v:'Deposited' },
+      '0x69328dec': { t:'withdraw', i:'↩️', v:'Withdrew'  },
+      '0x573ade81': { t:'withdraw', i:'↩️', v:'Withdrew'  },
+      '0xa415bcad': { t:'borrow',   i:'💸', v:'Borrowed'  },
+      '0x563dd613': { t:'repay',    i:'✅', v:'Repaid'    },
+      '0x2d2da806': { t:'repay',    i:'✅', v:'Repaid'    },
+    };
+    const la = lendMap[sig];
+    if (la) {
+      const assetAddr = input.length >= 74  ? ('0x' + input.slice(34,74)).toLowerCase()  : null;
+      const amtHex    = input.length >= 138 ? input.slice(74,138) : null;
+      const tok       = assetAddr ? FEED_TOKENS[assetAddr] : null;
+      const sym       = tok ? tok.s : (assetAddr ? truncAddr(assetAddr) : 'tokens');
+      const amt       = (tok && amtHex) ? feedFmtAmt(amtHex, tok.d) : null;
+      const what      = amt ? `${amt} ${sym}` : sym;
+      return { t:la.t, i:la.i, text:`${la.v} ${what} on ${proto.p}` };
+    }
+    if (ethAmt) return { t:'supply', i:'🏦', text:`${ethAmt} ${native} on ${proto.p}` };
+    return { t:'supply', i:'🏦', text:`Interacted with ${proto.p}` };
+  }
+
+  // ── DEX swap
+  if (proto && proto.a === 'swap') {
+    if (sig === '0x04e45aaf' && input.length >= 202) {
+      // Uniswap v3 exactInputSingle — decode tokenIn/tokenOut
+      const tInAddr  = ('0x' + input.slice(34,74)).toLowerCase();
+      const tOutAddr = ('0x' + input.slice(74,114)).toLowerCase();
+      const tIn  = FEED_TOKENS[tInAddr];
+      const tOut = FEED_TOKENS[tOutAddr];
+      if (tIn || tOut) {
+        const symIn  = tIn  ? tIn.s  : truncAddr(tInAddr);
+        const symOut = tOut ? tOut.s : truncAddr(tOutAddr);
+        const amtIn  = tIn  ? feedFmtAmt(input.slice(202,266), tIn.d) : null;
+        const txt    = amtIn
+          ? `Swapped ${amtIn} ${symIn} for ${symOut} on ${proto.p}`
+          : `Swapped ${symIn} for ${symOut} on ${proto.p}`;
+        return { t:'swap', i:'🔄', text:txt };
+      }
+    }
+    if (ethAmt) return { t:'swap', i:'🔄', text:`Swapped ${ethAmt} ${native} on ${proto.p}` };
+    return { t:'swap', i:'🔄', text:`Swapped tokens on ${proto.p}` };
+  }
+
+  // ── NFT trade
+  if (proto && proto.a === 'nft') {
+    return { t:'nft', i:'🖼️', text:`NFT trade on ${proto.p}` };
+  }
+
+  // ── Stake (generic protocol)
+  if (proto && proto.a === 'stake') {
+    const label = proto.p;
+    return { t:'stake', i:'🔒', text: ethAmt ? `Staked ${ethAmt} ${native} on ${label}` : `Staked on ${label}` };
+  }
+
+  // ── Fallback from known method selector
+  if (meth) {
+    const label = proto ? ` on ${proto.p}` : '';
+    if (meth.t === 'swap'    && ethAmt) return { t:'swap',     i:meth.i, text:`${meth.v} ${ethAmt} ${native}${label}` };
+    if (meth.t === 'swap')              return { t:'swap',     i:meth.i, text:`${meth.v} tokens${label}` };
+    if (meth.t === 'stake'   && ethAmt) return { t:'stake',    i:meth.i, text:`${meth.v} ${ethAmt} ${native}${label}` };
+    if (meth.t === 'supply')            return { t:'supply',   i:meth.i, text:`${meth.v} tokens${label}` };
+    if (meth.t === 'withdraw')          return { t:'withdraw', i:meth.i, text:`${meth.v} tokens${label}` };
+    if (meth.t === 'borrow')            return { t:'borrow',   i:meth.i, text:`Borrowed tokens${label}` };
+    if (meth.t === 'repay')             return { t:'repay',    i:meth.i, text:`Repaid tokens${label}` };
+    return { t:meth.t, i:meth.i, text:`${meth.v}${label}` };
+  }
+
+  // ── ETH sent with calldata
+  if (ethAmt) {
+    const dest = proto ? proto.p : truncAddr(to);
+    return { t:'transfer', i:'📤', text:`Sent ${ethAmt} ${native} to ${dest}` };
+  }
+
+  // ── Catch-all
+  const dest = proto ? proto.p : truncAddr(to);
+  return { t:'unknown', i:'📋', text:`Contract call to ${dest} (${sig})` };
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TRANSACTION FEED — RENDER
+═══════════════════════════════════════════════════════════════════ */
+function feedSetBadge(status) {
+  const badge = document.getElementById('feedBadge');
+  const text  = document.getElementById('feedBadgeText');
+  if (!badge || !text) return;
+  badge.className = 'live-badge' + ({ paused:' lb-paused', error:' lb-error', loading:' lb-loading' }[status] || '');
+  text.textContent = { live:'LIVE', paused:'PAUSED', error:'ERROR', loading:'LOADING', ready:'READY' }[status] || 'LIVE';
+}
+
+function feedRenderRlBanner() {
+  const el = document.getElementById('feedRlBanner');
+  if (!el) return;
+  const limited = Object.keys(feedState.rateLimited);
+  if (!limited.length) { el.innerHTML = ''; return; }
+  const names = limited.map(id => CHAINS[id]?.name || id).join(', ');
+  el.innerHTML = `<div class="rl-banner">⚠️ Rate limit hit for <strong>${esc(names)}</strong>. Retrying in ~65s — data may be slightly delayed.</div>`;
+}
+
+function feedRenderTxList() {
+  const el = document.getElementById('feedTxList');
+  if (!el) return;
+
+  let txs = feedState.txs;
+  if (feedState.activeChain !== 'all') txs = txs.filter(t => t._cid === feedState.activeChain);
+
+  // Empty state — no address yet
+  if (!feedState.resolvedAddress) {
+    el.innerHTML = `<div class="feed-empty"><div class="fe-icon">📡</div>
+      <p>Enter a wallet address in the search bar above, then click <strong>Load Feed</strong>.</p>
+      <button class="feed-load-btn" onclick="triggerFeedLoad()">Load Feed</button></div>`;
+    return;
+  }
+
+  // Loading first batch
+  if (feedState.polling && txs.length === 0 && feedState.txs.length === 0) {
+    el.innerHTML = `<div class="feed-empty">
+      <div class="spinner" style="width:30px;height:30px;border-width:2.5px;margin:0 auto 12px"></div>
+      <p>Loading transactions across 6 chains…</p></div>`;
+    return;
+  }
+
+  // No txs on selected chain
+  if (txs.length === 0) {
+    const cName = feedState.activeChain !== 'all' ? CHAINS[feedState.activeChain]?.name : null;
+    el.innerHTML = `<div class="feed-empty"><div class="fe-icon">🔍</div>
+      <p>No transactions found${cName ? ' on '+cName : ''} for this address.</p></div>`;
+    return;
+  }
+
+  const sorted = [...txs].sort((a,b) => Number(b.timeStamp||0) - Number(a.timeStamp||0));
+  el.innerHTML = sorted.map(tx => {
+    const { t, i, text } = decodeFeedTx(tx, tx._cid);
+    const gas         = feedFmtGas(tx, tx._cid);
+    const chain       = CHAINS[tx._cid];
+    const expUrl      = `${chain.explorer}/tx/${tx.hash}`;
+    const timeStr     = feedFmtTime(tx.timeStamp);
+    const cc          = CHAIN_COLORS[tx._cid] || { bg:'rgba(100,116,139,.15)', c:'#94a3b8' };
+    const chainTag    = `<span class="tx-chain-tag" style="background:${cc.bg};color:${cc.c}">${esc(chain.name)}</span>`;
+    return `<a class="tx-card${tx._new ? ' tx-new' : ''}" href="${esc(expUrl)}" target="_blank" rel="noopener noreferrer">
+      <div class="tx-icon ti-${t}">${i}</div>
+      <div class="tx-body">
+        <div class="tx-action">${esc(text)}</div>
+        <div class="tx-meta">
+          ${chainTag}
+          <span class="tx-time">🕐 ${esc(timeStr)}</span>
+          ${gas ? `<span class="tx-gas">⛽ ${esc(gas)}</span>` : ''}
+          <span class="tx-viewlink" role="img" aria-label="View on explorer">View ↗</span>
+        </div>
+      </div>
+    </a>`;
+  }).join('');
+
+  feedState.txs.forEach(t => { t._new = false; });
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TRANSACTION FEED — POLLING
+═══════════════════════════════════════════════════════════════════ */
+function feedStartCountdown() {
+  const wrap = document.getElementById('cdWrap');
+  const secs = document.getElementById('cdSecs');
+  const fill = document.getElementById('cdFill');
+  if (!wrap) return;
+  wrap.style.display = 'flex';
+  feedState.cdLeft = FEED_POLL_MS / 1000;
+  clearInterval(feedState.cdTimer);
+  feedState.cdTimer = setInterval(() => {
+    feedState.cdLeft = Math.max(0, feedState.cdLeft - 1);
+    if (secs) secs.textContent = feedState.cdLeft + 's';
+    if (fill) fill.style.width = (feedState.cdLeft / (FEED_POLL_MS/1000) * 100) + '%';
+  }, 1000);
+}
+
+function stopFeedPoll() {
+  clearTimeout(feedState.pollTimer);
+  clearInterval(feedState.cdTimer);
+  feedState.polling = false;
+  const wrap = document.getElementById('cdWrap');
+  if (wrap) wrap.style.display = 'none';
+}
+
+async function doFeedPoll() {
+  if (!feedState.resolvedAddress) return;
+  feedSetBadge('loading');
+  const apiKey  = (document.getElementById('apiKeyInput')?.value || '').trim();
+  const chains  = Object.keys(CHAINS);
+  const isFirst = feedState.txs.length === 0;
+  feedRenderTxList(); // show spinner on first load
+
+  const results = await Promise.allSettled(
+    chains.map(id => feedFetchChain(feedState.resolvedAddress, id, apiKey))
+  );
+
+  for (const r of results) {
+    if (r.status !== 'fulfilled') continue;
+    const { txs, rl, chainId } = r.value;
+    if (rl || !txs.length) continue;
+    for (const tx of txs) {
+      if (!feedState.seenHashes.has(tx.hash)) {
+        feedState.seenHashes.add(tx.hash);
+        tx._cid  = chainId;
+        tx._new  = !isFirst;
+        feedState.txs.push(tx);
+      }
+    }
+  }
+
+  // Keep newest 100 to cap memory
+  if (feedState.txs.length > 100) {
+    feedState.txs.sort((a,b) => Number(b.timeStamp||0)-Number(a.timeStamp||0));
+    feedState.txs = feedState.txs.slice(0, 100);
+    feedState.seenHashes = new Set(feedState.txs.map(t => t.hash));
+  }
+
+  const anyRl = Object.keys(feedState.rateLimited).length > 0;
+  feedSetBadge(anyRl ? 'paused' : 'live');
+  feedRenderRlBanner();
+  feedRenderTxList();
+  feedStartCountdown();
+}
+
+function startFeedPoll() {
+  stopFeedPoll();
+  feedState.polling = true;
+  const poll = async () => {
+    await doFeedPoll();
+    feedState.pollTimer = setTimeout(poll, FEED_POLL_MS);
+  };
+  poll();
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TRANSACTION FEED — LOAD TRIGGER
+═══════════════════════════════════════════════════════════════════ */
+function triggerFeedLoad() {
+  const raw = (document.getElementById('walletInput')?.value || '').trim();
+  if (!raw) {
+    document.getElementById('walletInput')?.focus();
+    return;
+  }
+  // Reset feed
+  stopFeedPoll();
+  feedState.txs        = [];
+  feedState.seenHashes = new Set();
+  feedState.rateLimited = {};
+  feedSetBadge('loading');
+  feedRenderTxList();
+
+  resolveAddress(raw).then(({ address }) => {
+    feedState.resolvedAddress = address;
+    showViewTabs();
+    switchView('feed');
+    startFeedPoll();
+  }).catch(err => {
+    feedSetBadge('error');
+    const el = document.getElementById('feedTxList');
+    if (el) el.innerHTML = `<div class="feed-empty"><div class="fe-icon">❌</div><p>${esc(err.message)}</p></div>`;
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   RISK SURFACE — CONSTANTS
+═══════════════════════════════════════════════════════════════════ */
+const RS_AAVE_POOLS = [
+  { addr:'0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2', rpc:'https://eth.llamarpc.com',     label:'Aave v3 (ETH)' },
+  { addr:'0x794a61358D6845594F94dc1db02A252b5b4814aD', rpc:'https://arb1.arbitrum.io/rpc',  label:'Aave v3 (ARB)' },
+  { addr:'0x794a61358D6845594F94dc1db02A252b5b4814aD', rpc:'https://mainnet.optimism.io',   label:'Aave v3 (OP)'  },
+  { addr:'0xa97684ead0e402dc232d5a977953df7ecbab3cdb', rpc:'https://polygon-rpc.com',       label:'Aave v3 (POL)' },
+];
+const RS_UAD_ABI = ['function getUserAccountData(address user) view returns (uint256,uint256,uint256,uint256,uint256,uint256)'];
+const RS_BAL_ABI = ['function balanceOf(address) view returns (uint256)'];
+const RS_STETH   = '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84';
+
+const RS_ORACLE_KB = {
+  aave: [
+    { sev:'amber', title:'Chainlink price oracle dependency',
+      detail:'Aave v3 prices all collateral via Chainlink feeds. A compromised or stale feed can trigger incorrect liquidations across all collateral types.' },
+    { sev:'green', title:'Oracle circuit breakers active',
+      detail:'Aave v3 enforces min/max price bounds per asset to limit the blast radius of oracle manipulation or failure.' },
+  ],
+  compound: [
+    { sev:'amber', title:'Chainlink oracle dependency (Compound v3)',
+      detail:'Compound v3 (Comet) relies on Chainlink for all asset prices. Oracle failure can block new borrows or cause mispriced liquidations.' },
+  ],
+  lido: [
+    { sev:'amber', title:'Validator slashing counterparty risk',
+      detail:'stETH holders share pro-rata exposure to Ethereum validator slashing events managed by Lido\'s node operator set. Slashing reduces the stETH:ETH ratio.' },
+    { sev:'green', title:'No price oracle manipulation risk',
+      detail:'stETH redemption is mechanical (1:1 ETH via withdrawals). No price oracle is required — removing a significant attack vector.' },
+  ],
+  curve: [
+    { sev:'amber', title:'Curve internal EMA oracle susceptibility',
+      detail:'Curve pools use EMA price oracles. Low-liquidity pools can be manipulated via large trades, affecting protocols that consume these prices.' },
+    { sev:'amber', title:'Gauge removal governance risk',
+      detail:'CRV emissions require active veCRV gauge votes each epoch. Governance can remove a gauge, eliminating yield with no on-chain lock protection for LPs.' },
+  ],
+  uniswap: [
+    { sev:'green', title:'TWAP oracle (battle-tested)',
+      detail:'Uniswap v3 provides on-chain time-weighted average price oracles, widely used and robust for high-liquidity pairs.' },
+    { sev:'amber', title:'Thin-pool TWAP manipulation risk',
+      detail:'TWAP oracles on Uniswap pools with low liquidity can be manipulated at lower cost, affecting downstream protocols that consume those oracles.' },
+  ],
+  bridge: [
+    { sev:'red', title:'Bridge counterparty risk detected',
+      detail:'Cross-chain assets (USDC.e, bridged ETH, wBTC, etc.) depend on bridge validators or multisigs. A bridge exploit can render these assets worthless; canonical assets are unaffected.' },
+  ],
+};
+
+/* ═══════════════════════════════════════════════════════════════════
+   RISK SURFACE — STATE
+═══════════════════════════════════════════════════════════════════ */
+const rsSurfaceState = { address: null, computing: false };
+
+/* ═══════════════════════════════════════════════════════════════════
+   RISK SURFACE — DATA FETCHING
+═══════════════════════════════════════════════════════════════════ */
+async function rsGetEthPrice() {
+  try {
+    const r = await withTimeout(
+      fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd'), 8000);
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    return d?.ethereum?.usd || 2500;
+  } catch { return 2500; }
+}
+
+async function rsFetchAavePos(pool, address) {
+  try {
+    const provider = new ethers.providers.JsonRpcProvider(pool.rpc);
+    const c = new ethers.Contract(pool.addr, RS_UAD_ABI, provider);
+    const res = await withTimeout(c.getUserAccountData(address), 12000);
+    // res[0]=totalCollateralBase, res[1]=totalDebtBase, res[2]=availableBorrows,
+    // res[3]=liqThresholdBps, res[4]=ltv, res[5]=healthFactor
+    const col  = parseFloat(ethers.utils.formatUnits(res[0], 8));
+    const debt = parseFloat(ethers.utils.formatUnits(res[1], 8));
+    if (col < 0.01) return null;
+    const lt      = res[3].toNumber() / 10000; // e.g. 0.825
+    const hf      = parseFloat(ethers.utils.formatUnits(res[5], 18));
+    const liqPoint = col * lt;
+    const usdDist  = liqPoint - debt;
+    const bufPct   = debt > 0 ? Math.max(0, (usdDist / liqPoint) * 100) : 100;
+    return { label: pool.label, col, debt, hf, lt, usdDist, bufPct, protocolKey: 'aave' };
+  } catch { return null; }
+}
+
+async function rsFetchStEth(address, ethPrice) {
+  try {
+    const provider = new ethers.providers.JsonRpcProvider('https://eth.llamarpc.com');
+    const c = new ethers.Contract(RS_STETH, RS_BAL_ABI, provider);
+    const bal    = await withTimeout(c.balanceOf(address), 8000);
+    const ethAmt = parseFloat(ethers.utils.formatUnits(bal, 18));
+    if (ethAmt < 0.001) return null;
+    return { label: 'Lido (stETH)', usd: ethAmt * ethPrice, protocolKey: 'lido' };
+  } catch { return null; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   RISK SURFACE — COMPUTE ORCHESTRATOR
+═══════════════════════════════════════════════════════════════════ */
+async function rsComputeSurface(address) {
+  if (rsSurfaceState.computing && rsSurfaceState.address === address) return;
+  rsSurfaceState.address   = address;
+  rsSurfaceState.computing = true;
+  rsRenderLoading();
+
+  const [ethPrice, ...aaveRaw] = await Promise.all([
+    rsGetEthPrice(),
+    ...RS_AAVE_POOLS.map(p => rsFetchAavePos(p, address)),
+  ]);
+  const stEthPos = await rsFetchStEth(address, ethPrice);
+  rsSurfaceState.computing = false;
+
+  const aavePositions = aaveRaw.filter(Boolean);
+  const allPositions  = [...aavePositions, stEthPos].filter(Boolean);
+
+  // ── (a) Liquidation: worst-case (lowest health factor) Aave position
+  const liqData = aavePositions.length > 0
+    ? aavePositions.reduce((w, p) => (!w || p.hf < w.hf) ? p : w, null)
+    : null;
+
+  // ── (b) Protocol concentration: aggregate USD by protocolKey, top-3
+  const protoMap = {};
+  for (const pos of allPositions) {
+    const k   = pos.protocolKey;
+    const usd = (pos.col !== undefined ? pos.col : pos.usd) ?? 0;
+    if (!protoMap[k]) protoMap[k] = { label: pos.label, usd: 0 };
+    protoMap[k].usd += usd;
+  }
+  if (protoMap['aave'] && aavePositions.length > 1) protoMap['aave'].label = 'Aave v3';
+  const totalUSD = Object.values(protoMap).reduce((s, p) => s + p.usd, 0);
+  const concList = Object.entries(protoMap)
+    .map(([k, p]) => ({ key: k, label: p.label, usd: p.usd, pct: totalUSD > 0 ? (p.usd / totalUSD * 100) : 0 }))
+    .sort((a, b) => b.pct - a.pct)
+    .slice(0, 3);
+
+  // ── (c) Oracle/counterparty flags: from active positions + approval scan inference
+  const activeKeys = new Set(allPositions.map(p => p.protocolKey));
+  const CURVE_ADDRS    = new Set(['0xd51a44d3fae010294c616388b506acda1bfaae46','0xbebc44782c7db0a1a60cb6fe97d0b483032ff1c7','0xa5407eae9ba41422680e2e00537571bcc53efbfd','0x99a58482bd75cbab83b27ec03ca68ff489b5788f']);
+  const COMPOUND_ADDRS = new Set(['0xc3d688b66703497daa19211eedff47f25384cdc3','0x9c4ec768c28520b50860ea7a15bd7213a9ff58bf','0x3d9819210a31b4961b30ef54be2aed79b9c9cd3b']);
+  const BRIDGE_TOKENS  = new Set(['0xff970a61a04b1ca14834a43f5de4533ebddb5cc8','0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9','0x2f2a2543b76a4166549f7aab2e75bef0aefc5b0f']);
+  for (const a of lastApprovals) {
+    const spdr  = (a.spender || '').toLowerCase();
+    const tok   = (a.tokenAddress || '').toLowerCase();
+    const proto = KNOWN_PROTOCOLS[spdr];
+    const name  = (proto?.p || '').toLowerCase();
+    if (CURVE_ADDRS.has(spdr)    || name.includes('curve'))    activeKeys.add('curve');
+    if (COMPOUND_ADDRS.has(spdr) || name.includes('compound')) activeKeys.add('compound');
+    if (name.includes('uniswap'))                              activeKeys.add('uniswap');
+    if (name.includes('aave'))                                 activeKeys.add('aave');
+    if (a.chain?.id && a.chain.id !== 'ethereum')              activeKeys.add('bridge');
+    if (BRIDGE_TOKENS.has(tok))                                activeKeys.add('bridge');
+  }
+
+  const oracleFlags = [];
+  const seen = new Set();
+  for (const key of ['aave','compound','lido','curve','uniswap','bridge']) {
+    if (!activeKeys.has(key)) continue;
+    for (const f of (RS_ORACLE_KB[key] || [])) {
+      if (!seen.has(f.title)) { seen.add(f.title); oracleFlags.push(f); }
+    }
+  }
+  if (!oracleFlags.length) {
+    oracleFlags.push({
+      sev: 'green',
+      title: 'No high-risk oracle dependencies detected',
+      detail: 'Scan approvals across multiple chains to surface bridge, Chainlink, and protocol oracle exposures.',
+    });
+  }
+
+  rsRenderPanel({ liqData, concList, totalUSD, oracleFlags, hasPositions: allPositions.length > 0 });
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   RISK SURFACE — RENDER
+═══════════════════════════════════════════════════════════════════ */
+function rsRenderLoading() {
+  const el = document.getElementById('riskContent');
+  if (!el) return;
+  el.innerHTML = `<div class="risk-loading">
+    <div class="spinner" style="width:28px;height:28px;border-width:2.5px;margin:0 auto 10px"></div>
+    <div>Fetching DeFi positions…</div>
+    <div style="font-size:11px;margin-top:4px;color:var(--muted)">Checking Aave v3 (ETH · ARB · OP · Polygon) and Lido stETH via public RPC</div>
+  </div>`;
+}
+
+function rsFmtUSD(n) {
+  if (!isFinite(n) || n < 0) return '—';
+  if (n >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return '$' + (n / 1e3).toFixed(1) + 'K';
+  return '$' + n.toFixed(0);
+}
+
+function rsSev(s) { return `sev-${s}`; }
+
+function rsLiqHtml(d) {
+  if (!d) return `
+    <div class="rsv-card">
+      <div class="rsv-hd">
+        <span class="rsv-title">⚡ Liquidation Distance</span>
+        <span class="rsv-badge sev-green">NO DEBT</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.5">
+        No active borrow positions detected on Aave v3 across Ethereum, Arbitrum, Optimism &amp; Polygon.
+      </div>
+    </div>`;
+  const hf  = d.hf;
+  const sev = hf >= 2 ? 'green' : hf >= 1.25 ? 'amber' : 'red';
+  const lbl = hf >= 2 ? 'SAFE' : hf >= 1.25 ? 'WATCH' : hf >= 1 ? 'DANGER' : 'CRITICAL';
+  const bar = Math.min(100, Math.max(0, d.bufPct));
+  const distStr = d.usdDist < 0
+    ? '<span style="color:var(--red)">⚠ UNDERCOLLATERALIZED</span>'
+    : rsFmtUSD(d.usdDist) + ' to liq.';
+  return `
+    <div class="rsv-card">
+      <div class="rsv-hd">
+        <span class="rsv-title">⚡ Liquidation Distance</span>
+        <span class="rsv-badge ${rsSev(sev)}">${lbl}</span>
+      </div>
+      <div class="liq-hf-row">
+        <span class="liq-hf-val ${rsSev(sev)}">${hf < 1000 ? hf.toFixed(2) : '∞'}</span>
+        <span class="liq-hf-lbl">Health Factor<br><span style="color:var(--muted);font-size:10px">${esc(d.label)}</span></span>
+      </div>
+      <div class="liq-track"><div class="liq-fill ${rsSev(sev)}" style="width:${bar.toFixed(1)}%"></div></div>
+      <div class="liq-stats">
+        <span><strong class="${rsSev(sev)}">${d.bufPct.toFixed(1)}%</strong> buffer</span>
+        <span>${distStr}</span>
+        <span>LT: ${(d.lt * 100).toFixed(0)}%</span>
+      </div>
+    </div>`;
+}
+
+const RS_PALETTE = ['#3b82f6', '#a855f7', '#f59e0b'];
+
+function rsConcHtml(list, totalUSD) {
+  if (!list.length) return `
+    <div class="rsv-card">
+      <div class="rsv-hd">
+        <span class="rsv-title">🗂 Protocol Concentration</span>
+        <span class="rsv-badge sev-green">NONE DETECTED</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.5">
+        No on-chain DeFi positions found via public RPC. Scan approvals to infer protocol usage.
+      </div>
+    </div>`;
+  const top = list[0].pct;
+  const sev = top >= 75 ? 'red' : top >= 50 ? 'amber' : 'green';
+  const lbl = top >= 75 ? 'CONCENTRATED' : top >= 50 ? 'MODERATE' : 'DIVERSIFIED';
+  const rows = list.map((p, i) => {
+    const fill = p.pct >= 75 ? 'var(--red)' : p.pct >= 50 ? 'var(--amber)' : (RS_PALETTE[i] || '#94a3b8');
+    const pSev = p.pct >= 75 ? 'sev-red' : p.pct >= 50 ? 'sev-amber' : '';
+    return `<div class="conc-row">
+      <span class="conc-proto" title="${esc(p.label)}">${esc(p.label)}</span>
+      <div class="conc-track"><div class="conc-fill" style="width:${p.pct.toFixed(1)}%;background:${fill}"></div></div>
+      <span class="conc-pct ${pSev}">${p.pct.toFixed(0)}%</span>
+      <span class="conc-usd">${rsFmtUSD(p.usd)}</span>
+    </div>`;
+  }).join('');
+  return `
+    <div class="rsv-card">
+      <div class="rsv-hd">
+        <span class="rsv-title">🗂 Protocol Concentration</span>
+        <span class="rsv-badge ${rsSev(sev)}">${lbl}</span>
+      </div>
+      <div class="conc-list">${rows}</div>
+      ${totalUSD > 0 ? `<div style="font-size:10px;color:var(--muted);margin-top:8px;text-align:right">Total tracked: ${rsFmtUSD(totalUSD)}</div>` : ''}
+    </div>`;
+}
+
+function rsOracleHtml(flags) {
+  const rows = flags.map(f => `
+    <div class="flag-row">
+      <div class="flag-dot ${rsSev(f.sev)}"></div>
+      <div class="flag-body">
+        <div class="flag-title">${esc(f.title)}</div>
+        <div class="flag-detail">${esc(f.detail)}</div>
+      </div>
+    </div>`).join('');
+  const wSev = flags.some(f => f.sev === 'red') ? 'red' : flags.some(f => f.sev === 'amber') ? 'amber' : 'green';
+  const wLbl = wSev === 'red' ? 'HIGH RISK' : wSev === 'amber' ? 'REVIEW' : 'LOW RISK';
+  return `
+    <div class="rsv-card">
+      <div class="rsv-hd">
+        <span class="rsv-title">🔗 Oracle &amp; Counterparty Risk</span>
+        <span class="rsv-badge ${rsSev(wSev)}">${wLbl}</span>
+      </div>
+      <div class="flag-list">${rows}</div>
+    </div>`;
+}
+
+function rsRenderPanel({ liqData, concList, totalUSD, oracleFlags, hasPositions }) {
+  const el = document.getElementById('riskContent');
+  if (!el) return;
+  const warn = hasPositions ? '' :
+    `<div class="tip warn-tip" style="margin-bottom:10px">⚠ No active DeFi positions found via public RPC. Oracle/counterparty flags are inferred from your approval history and may be incomplete.</div>`;
+  el.innerHTML = `<div class="rsv-panel">
+    ${warn}
+    ${rsLiqHtml(liqData)}
+    ${rsConcHtml(concList, totalUSD)}
+    ${rsOracleHtml(oracleFlags)}
+  </div>`;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   FEED CHAIN FILTER INIT
+═══════════════════════════════════════════════════════════════════ */
+function initFeedChainFilter() {
+  const pills = document.getElementById('feedChainPills');
+  if (!pills) return;
+  pills.addEventListener('click', e => {
+    const cp = e.target.closest('.cp');
+    if (!cp) return;
+    pills.querySelectorAll('.cp').forEach(p => p.classList.remove('cp-on'));
+    cp.classList.add('cp-on');
+    feedState.activeChain = cp.dataset.fchain;
+    feedRenderTxList();
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   EXTEND DOMContentLoaded — FEED INIT + ADDRESS SYNC
+═══════════════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  initViewTabs();
+  initFeedChainFilter();
+
+  // Sync resolved address from approval scan into feedState via MutationObserver
+  const addrDisplay = document.getElementById('resolvedAddrDisplay');
+  if (addrDisplay) {
+    const obs = new MutationObserver(() => {
+      const valEl = addrDisplay.querySelector('.addr-val');
+      const addr  = valEl ? valEl.textContent.trim() : '';
+      if (addr && ethers.utils.isAddress(addr) && addr !== feedState.resolvedAddress) {
+        feedState.resolvedAddress = addr;
+        feedState.txs        = [];
+        feedState.seenHashes = new Set();
+        feedState.rateLimited = {};
+        showViewTabs();
+        // If feed tab is currently active, restart polling
+        if (document.querySelector('.inner')?.classList.contains('feed-active')) {
+          startFeedPoll();
+        }
+      }
+    });
+    obs.observe(addrDisplay, { childList:true, subtree:true });
+  }
+
+  // URL param pre-load (?address=...)
+  const urlAddr = new URLSearchParams(window.location.search).get('address') ||
+                  new URLSearchParams(window.location.search).get('addr');
+  if (urlAddr) {
+    const wi = document.getElementById('walletInput');
+    if (wi && !wi.value) { wi.value = urlAddr; }
+  }
+});
+</script>
+</body>
+</html>

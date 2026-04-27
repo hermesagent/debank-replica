@@ -1,0 +1,62 @@
+{
+  "artifact_type": "domain_context",
+  "version": "1.0",
+  "domain": "DeFi multi-chain portfolio tracking and wallet analytics (EVM ecosystem)",
+  "key_findings": [
+    "DeBank is the dominant incumbent, covering 100+ EVM chains, 1500+ protocols, with a social 'Stream' feed and wallet-following features \u2014 any replica must differentiate on depth or novel insight, not breadth.",
+    "DeBank Cloud API (enterprise) is paywalled; replicating its data layer must rely on free-tier alternatives: DefiLlama (no API key, covers TVL/prices/yields/protocols), Etherscan API V2 (unified 60+ EVM chains under one free key, launched late 2025), and Alchemy free tier (Transfers API for tx history).",
+    "Uniswap v3 LP position decoding requires reading on-chain NFT position data from the NonfungiblePositionManager contract; there is no single free API that surfaces tick ranges and current in-range status \u2014 custom RPC calls are necessary.",
+    "Aave/Compound lending positions can be decoded via their public subgraphs (The Graph) or direct contract calls; protocol-specific ABIs are required \u2014 no single aggregation API covers all lending protocols for free.",
+    "Token approval scanning requires iterating Approval events via Etherscan or Alchemy getLogs \u2014 unlimited approval detection (amount == MaxUint256) is a well-understood pattern; revoke.cash is the incumbent tool, and linking out to it is acceptable practice.",
+    "Scam/spam token filtering: no authoritative on-chain registry exists; common heuristics include zero liquidity, honeypot contract patterns, and cross-referencing against community blocklists (e.g., MetaMask's eth-phishing-detect, Token Lists).",
+    "ENS resolution is free via public Ethereum mainnet RPC (ethers.js provider.resolveName); reverse ENS lookup also available.",
+    "Static single-page app (no backend) means all API calls are client-side \u2014 CORS must be validated for each data source. DefiLlama and public RPCs are CORS-friendly; Etherscan API v2 is CORS-permissive for browser calls.",
+    "Historical balance charting requires either a paid indexer (Alchemy, Moralis) or approximation via summing historical price * balance snapshots \u2014 true historical net-worth charts are hard to do for free; DefiLlama price history API can approximate token price at past dates.",
+    "Real-time transaction streaming in a static app requires polling (Etherscan getLatestTransactions every N seconds) or WebSocket RPC (Alchemy/QuickNode free tier) \u2014 true push-streaming is not available without a backend.",
+    "Human-readable transaction decoding ('Swapped 2.5 ETH for USDC on Uniswap') requires ABI decoding of calldata; open-source libraries like ethers.js Interface.parseTransaction + known protocol ABI registries (Uniswap, Aave, Curve ABIs on GitHub) cover the most common cases.",
+    "Mobile-first static apps must handle RPC rate limits gracefully \u2014 free public RPCs (Cloudflare, Ankr) are heavily rate-limited; Alchemy free tier (300M compute units/month) is more reliable for production use."
+  ],
+  "market_context": "The DeFi portfolio tracker market is dominated by DeBank (~5M+ users), followed by Zerion (wallet + tracker), Zapper (multi-chain activity focus), and KoinX (compliance/tax angle). All major players offer free tiers but monetize via Pro subscriptions (DeBank Pro: $100/year), token sales, or institutional API access. The space is crowded at the feature level but thin on analytical depth \u2014 most tools show 'what you hold,' not 'what risk you carry' or 'how your strategy is performing.' A static-file tool with no backend has a structural cost advantage (zero infrastructure) and a structural data disadvantage (no server-side caching, rate limit aggregation, or persistent indexing). The differentiator window is in novel analytical views (risk surface, strategy attribution) that incumbents have not prioritized.",
+  "regulations": [
+    "Read-only portfolio viewers (no custody, no transaction signing, no fiat on/off ramp) sit in the lowest regulatory risk tier globally \u2014 they are analytics tools, not money services businesses (MSBs).",
+    "EU MiCA (Markets in Crypto-Assets Regulation, fully effective Dec 2024): primarily targets issuers and CASPs (Crypto Asset Service Providers); read-only analytics tools are not CASPs and are not directly regulated under MiCA.",
+    "US FinCEN / BSA: no MSB registration required for a non-custodial, read-only tool; however, if the tool ever facilitates transactions (e.g., revoke approval executes a tx), it edges toward wallet software classification.",
+    "OFAC sanctions screening: displaying wallet data for sanctioned addresses (SDN list) is a gray area \u2014 showing publicly on-chain data is generally considered permissible; facilitating transactions for sanctioned addresses is not. A static tool that only reads is low risk.",
+    "GDPR / EU privacy: ENS names and wallet addresses are pseudonymous public data; no personal data is collected by a static app with no backend, so GDPR obligations are minimal.",
+    "AML considerations: DeFi platforms face increasing AML scrutiny (FATF guidance updated 2023/2024); read-only trackers are not obligated entities under current FATF rules.",
+    "Tax reporting: the tool does not need to generate tax reports (that is KoinX/Koinly territory), but displaying realized P&L data may be used by users for tax purposes \u2014 include a disclaimer that the tool is not financial/tax advice."
+  ],
+  "terminology": {
+    "TVL": "Total Value Locked \u2014 aggregate USD value of assets deposited in a DeFi protocol.",
+    "LP position": "Liquidity Provider position \u2014 tokens deposited into a DEX (e.g., Uniswap v3) to earn trading fees; characterized by a price range (tick lower/upper) and current in-range status.",
+    "Tick range": "Uniswap v3 concept \u2014 the price band within which an LP position is active and earning fees; positions outside the range earn no fees.",
+    "Health factor": "Aave/Compound metric \u2014 ratio of collateral value to borrow value; below 1.0 triggers liquidation.",
+    "ERC-20 approval": "On-chain permission granted to a spender contract to transfer tokens on behalf of a wallet; unlimited approvals (MaxUint256) are a common attack vector.",
+    "ENS": "Ethereum Name Service \u2014 maps human-readable names (e.g., vitalik.eth) to EVM addresses.",
+    "Calldata": "Raw bytes sent with an EVM transaction encoding the function call and parameters; must be ABI-decoded to be human-readable.",
+    "Subgraph": "The Graph Protocol \u2014 indexed, queryable GraphQL API built on top of on-chain event logs for a specific protocol.",
+    "Delta-neutral": "A portfolio strategy where long and short positions offset each other so the net directional exposure to an asset is approximately zero.",
+    "Oracle": "On-chain price feed (e.g., Chainlink) used by lending protocols to value collateral; oracle manipulation is a major DeFi risk vector.",
+    "Honeypot": "A scam token contract designed to allow buying but block selling; common in airdrop spam.",
+    "CASP": "Crypto Asset Service Provider \u2014 EU MiCA regulatory classification for exchanges, custodians, and similar entities.",
+    "Compute Unit (CU)": "Alchemy's rate-limit currency; different RPC methods cost different CU amounts against a monthly quota."
+  },
+  "key_players": [
+    "DeBank (debank.com) \u2014 dominant incumbent; DeBank Cloud API is enterprise/paid",
+    "Zerion \u2014 wallet + portfolio tracker with strong mobile app and DeFi position support",
+    "Zapper (zapper.xyz) \u2014 multi-chain activity and portfolio tracker",
+    "DefiLlama (defillama.com) \u2014 free, open-source TVL/price/yield/protocol data API; no API key required for most endpoints",
+    "Etherscan API V2 \u2014 free unified API for 60+ EVM chains (transactions, approvals, logs, token balances)",
+    "Alchemy \u2014 managed RPC + Transfers API + Token API; free tier (300M CU/month)",
+    "The Graph (thegraph.com) \u2014 hosted subgraphs for Uniswap, Aave, Compound, Curve; free query tiers",
+    "Moralis \u2014 decoded on-chain data API; free tier available",
+    "revoke.cash \u2014 incumbent token approval scanner/revoker; open source, can be linked to for revoke actions",
+    "MetaMask eth-phishing-detect \u2014 open-source scam address/token blocklist",
+    "Token Lists (tokenlists.org) \u2014 community-curated ERC-20 allowlists used for spam filtering",
+    "Chainlink \u2014 dominant on-chain oracle network; price feed addresses are publicly queryable",
+    "Uniswap v3 NonfungiblePositionManager \u2014 on-chain contract for LP position NFTs (0xC36442b4a4522E871399CD717aBDD847Ab11FE88 on mainnet)",
+    "Aave v3 Pool contract + UiPoolDataProvider \u2014 on-chain source for user lending/borrowing positions",
+    "Curve Finance \u2014 major stablecoin LP protocol; positions queryable via gauge/pool contracts"
+  ],
+  "researcher_notes": "Critical gotcha for a static-file build: Uniswap v3 position decoding and Aave health factors require direct contract calls via ethers.js against a public or Alchemy RPC \u2014 there is no single free REST API that aggregates these reliably. The developer must implement ABI-level calls. DefiLlama's /yields and /protocols APIs are the best free source for protocol context but do NOT return per-wallet position data. Alchemy's Token API and Transfers API are the best free sources for wallet-level token balances and tx history. The 'novel differentiator' most feasible in a 2-week static build is the Risk Surface Visualization (liquidation distance + approval risk + protocol concentration) \u2014 it requires only data from Aave contracts + Etherscan approval events + DefiLlama TVL, all accessible for free. Strategy attribution and whale playbook detection require historical indexed data that is not freely available at scale and would exceed a 2-week scope without a backend. Recommend leading with Risk Surface as the differentiator. No backend means no persistent wallet-watch subscriptions \u2014 wallet-watching feed must be polling-based with user-initiated refresh. Budget constraint ($0.30 total research budget) has been respected; no paid APIs were called."
+}

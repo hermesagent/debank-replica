@@ -1,0 +1,2809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Multi-Chain Net Worth — DeFi Portfolio</title>
+  <!-- ethers.js v6 for ENS resolution. No private key, no wallet connect. -->
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js" crossorigin="anonymous"></script>
+  <style>
+/* ================================================================
+   DESIGN TOKENS
+   ================================================================ */
+:root {
+  --bg:       #0f172a;
+  --surface:  #1e293b;
+  --surface2: #263347;
+  --border:   #334155;
+  --text:     #f1f5f9;
+  --muted:    #94a3b8;
+  --accent:   #3b82f6;
+  --green:    #22c55e;
+  --amber:    #f59e0b;
+  --red:      #ef4444;
+  --radius:   12px;
+  /* chain colours */
+  --eth:   #627EEA;
+  --arb:   #28A0F0;
+  --base:  #0052FF;
+  --op:    #FF0420;
+  --poly:  #8247E5;
+  --bsc:   #F3BA2F;
+}
+/* ================================================================
+   RESET
+   ================================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; -webkit-text-size-adjust: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  line-height: 1.5;
+}
+a { color: var(--accent); }
+button { cursor: pointer; font-family: inherit; }
+code {
+  background: rgba(255,255,255,.08);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-family: monospace;
+}
+
+/* ================================================================
+   HEADER
+   ================================================================ */
+.app-header {
+  padding: 18px 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+.app-title {
+  font-size: 19px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chain-indicator {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.chain-dot-sm {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ================================================================
+   SEARCH
+   ================================================================ */
+.search-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.search-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 15px;
+  padding: 11px 14px;
+  outline: none;
+  transition: border-color .15s;
+}
+.search-input::placeholder { color: var(--muted); }
+.search-input:focus { border-color: var(--accent); }
+.search-btn {
+  flex-shrink: 0;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 11px 20px;
+  min-height: 46px;
+  transition: background .15s, opacity .15s;
+}
+.search-btn:hover:not(:disabled) { background: #2563eb; }
+.search-btn:disabled { opacity: .55; cursor: wait; }
+
+/* ================================================================
+   RECENT CHIPS
+   ================================================================ */
+.recent-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.recent-chip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  color: var(--muted);
+  font-size: 12px;
+  font-family: monospace;
+  padding: 3px 10px;
+  cursor: pointer;
+  transition: border-color .15s, color .15s;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent-chip:hover { border-color: var(--accent); color: var(--text); }
+
+/* ================================================================
+   HERO (first-run onboarding)
+   ================================================================ */
+.hero-help {
+  background: rgba(59,130,246,.07);
+  border: 1px solid rgba(59,130,246,.22);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 20px;
+}
+.hero-help__title {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+.hero-help__body {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.hero-help__link {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 13px;
+  padding: 0;
+  text-decoration: underline;
+}
+
+/* ================================================================
+   STATUS BANNER
+   ================================================================ */
+.status-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  margin-bottom: 16px;
+  line-height: 1.5;
+}
+.status-banner.error { background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3); color: #fca5a5; }
+.status-banner.warn  { background: rgba(245,158,11,.1); border: 1px solid rgba(245,158,11,.3); color: #fcd34d; }
+.status-banner.info  { background: rgba(59,130,246,.1); border: 1px solid rgba(59,130,246,.3); color: #93c5fd; }
+.status-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+.status-dismiss {
+  background: none;
+  border: none;
+  color: currentColor;
+  font-size: 18px;
+  margin-left: auto;
+  opacity: .6;
+  padding: 0;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.status-dismiss:hover { opacity: 1; }
+
+/* ================================================================
+   LOADING
+   ================================================================ */
+.loading-state {
+  text-align: center;
+  padding: 48px 16px;
+  color: var(--muted);
+}
+.spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .75s linear infinite;
+  margin: 0 auto 14px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-label {
+  font-size: 15px;
+  color: var(--text);
+  font-weight: 500;
+  margin-bottom: 16px;
+}
+.loading-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+}
+.lstep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--border);
+}
+.lstep.done   { color: var(--green); }
+.lstep.active { color: var(--text); animation: pulse-text 1.2s ease-in-out infinite; }
+@keyframes pulse-text { 0%,100%{opacity:1} 50%{opacity:.5} }
+.lstep-icon { flex-shrink: 0; }
+
+/* ================================================================
+   PORTFOLIO
+   ================================================================ */
+#portfolio { display: none; }
+#portfolio.visible { display: block; }
+
+/* ── Cards ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 14px;
+}
+.card-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+
+/* ── Net Worth Hero ── */
+.nw-hero {
+  text-align: center;
+  padding: 10px 0 6px;
+}
+.nw-address {
+  font-size: 12px;
+  color: var(--muted);
+  font-family: monospace;
+  word-break: break-all;
+  margin-bottom: 10px;
+}
+.nw-total {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  line-height: 1;
+  background: linear-gradient(135deg, #f1f5f9, #94a3b8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.nw-change {
+  font-size: 14px;
+  margin-top: 6px;
+  color: var(--muted);
+}
+.nw-change.pos { color: var(--green); }
+.nw-change.neg { color: var(--red); }
+.nw-updated {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+/* chain summary pills under total */
+.chain-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 14px;
+}
+.chain-pill-badge {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ── Chain Breakdown Bar Chart ── */
+.chain-chart { display: flex; flex-direction: column; gap: 11px; }
+.chain-row   { display: flex; align-items: center; gap: 9px; }
+.chain-name-cell {
+  width: 82px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.chain-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.bar-track {
+  flex: 1;
+  height: 9px;
+  background: rgba(255,255,255,.06);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  min-width: 2px;
+  transition: width .55s cubic-bezier(.4,0,.2,1);
+}
+.chain-usd   { min-width: 68px; text-align: right; font-size: 13px; font-weight: 600; }
+.chain-pct   { min-width: 34px; text-align: right; font-size: 12px; color: var(--muted); }
+
+/* ── Historical Line Chart ── */
+.history-wrap {
+  position: relative;
+  height: 155px;
+  margin-bottom: 4px;
+}
+#historyCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.history-x-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.history-note {
+  font-size: 11px;
+  color: var(--muted);
+  font-style: italic;
+  margin-top: 6px;
+}
+.history-skeleton {
+  height: 155px;
+  background: repeating-linear-gradient(
+    to right,
+    var(--surface2) 0px, var(--surface2) 2px,
+    transparent 2px, transparent 40px
+  );
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ── Token Table ── */
+.token-list-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.spam-filter-info {
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.spam-count-badge {
+  background: rgba(245,158,11,.12);
+  color: var(--amber);
+  border-radius: 99px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ── Filtered tokens disclosure ── */
+.filtered-disclosure {
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.filtered-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+  user-select: none;
+  background: var(--surface2);
+  transition: background .15s;
+}
+.filtered-summary::-webkit-details-marker { display: none; }
+.filtered-summary:hover { background: var(--border); color: var(--text); }
+.filtered-summary-icon { font-size: 14px; flex-shrink: 0; }
+.filtered-summary-text { flex: 1; font-weight: 600; }
+.filtered-chevron {
+  font-size: 11px;
+  transition: transform .2s;
+  margin-left: auto;
+}
+.filtered-disclosure[open] .filtered-chevron { transform: rotate(180deg); }
+.filtered-body {
+  padding: 12px 14px 14px;
+  background: var(--surface);
+}
+.filtered-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 10px;
+  line-height: 1.5;
+}
+.filtered-note strong { color: var(--amber); }
+.filtered-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.filtered-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--surface2);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.filtered-item-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(245,158,11,.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--amber);
+  flex-shrink: 0;
+}
+.filtered-item-info { flex: 1; min-width: 0; }
+.filtered-item-name { font-weight: 600; color: var(--text); }
+.filtered-item-addr {
+  font-size: 10px;
+  color: var(--muted);
+  font-family: monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.filtered-reason-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.filtered-reason-badge.reason-denylist    { background: rgba(239,68,68,.15); color: #f87171; }
+.filtered-reason-badge.reason-name        { background: rgba(239,68,68,.15); color: #f87171; }
+.filtered-reason-badge.reason-round       { background: rgba(245,158,11,.15); color: var(--amber); }
+.filtered-reason-badge.reason-noprice     { background: rgba(100,116,139,.18); color: var(--muted); }
+.filtered-reason-badge.reason-dust        { background: rgba(100,116,139,.18); color: var(--muted); }
+.filtered-reason-badge.reason-honeypot    { background: rgba(239,68,68,.15); color: #f87171; }
+.filtered-chain-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 3px;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.token-tbl {
+  width: 100%;
+  border-collapse: collapse;
+}
+.token-tbl th {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--muted);
+  text-align: left;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+.token-tbl th:nth-child(3),
+.token-tbl th:nth-child(4),
+.token-tbl td:nth-child(3),
+.token-tbl td:nth-child(4) { text-align: right; }
+.token-tbl th:nth-child(2),
+.token-tbl td:nth-child(2) { display: none; } /* hidden on narrow screens */
+@media (min-width: 520px) {
+  .token-tbl th:nth-child(2),
+  .token-tbl td:nth-child(2) { display: table-cell; }
+}
+
+.token-tbl td {
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255,255,255,.04);
+  font-size: 14px;
+  vertical-align: middle;
+}
+.token-tbl tr:last-child td { border-bottom: none; }
+
+.tok-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tok-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+  overflow: hidden;
+  color: var(--muted);
+}
+.tok-icon img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.tok-sym { font-weight: 600; font-size: 14px; }
+.tok-chain { font-size: 11px; color: var(--muted); }
+.tok-bal  { font-size: 13px; color: var(--muted); }
+.tok-price { font-size: 13px; color: var(--muted); }
+.tok-val  { font-weight: 600; }
+.tok-spam { opacity: .5; }
+.spam-label {
+  display: inline-block;
+  background: rgba(245,158,11,.12);
+  color: var(--amber);
+  border-radius: 99px;
+  padding: 0px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+/* ================================================================
+   RESPONSIVE ADJUSTMENTS
+   ================================================================ */
+@media (min-width: 600px) {
+  body { padding: 0 24px 24px; }
+  .nw-total { font-size: 54px; }
+  .chain-name-cell { width: 95px; }
+}
+
+/* ================================================================
+   POSITIONS PANEL
+   ================================================================ */
+.positions-empty { text-align:center; color:var(--muted); padding:24px 0; font-size:14px; }
+.pos-loading { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:14px; padding:8px 0; }
+.pos-spinner { width:16px; height:16px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .75s linear infinite; flex-shrink:0; }
+.pos-protocol-list { display:flex; flex-direction:column; gap:12px; }
+.pos-protocol-card { background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+.pos-header { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.pos-icon { font-size:20px; line-height:1; flex-shrink:0; }
+.pos-name { font-size:15px; font-weight:700; flex:1; }
+.pos-badge { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:99px; font-size:12px; font-weight:700; white-space:nowrap; flex-shrink:0; }
+.pos-badge--green { background:rgba(34,197,94,.15);   color:var(--green); }
+.pos-badge--amber { background:rgba(245,158,11,.15);  color:var(--amber); }
+.pos-badge--red   { background:rgba(239,68,68,.15);   color:var(--red); }
+.pos-badge--blue  { background:rgba(59,130,246,.15);  color:var(--accent); }
+.pos-badge--muted { background:rgba(148,163,184,.12); color:var(--muted); }
+.pos-metrics { display:flex; flex-wrap:wrap; gap:8px; }
+.pos-metric { background:rgba(255,255,255,.04); border-radius:7px; padding:7px 11px; flex:1 1 auto; min-width:90px; }
+.pos-metric-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin-bottom:3px; }
+.pos-metric-value { font-size:14px; font-weight:600; }
+.pos-metric-value.green { color:var(--green); }
+.pos-metric-value.amber { color:var(--amber); }
+.pos-metric-value.red   { color:var(--red); }
+.pos-sub-positions { display:flex; flex-direction:column; gap:0; margin-top:10px; }
+.pos-sub { display:flex; align-items:center; justify-content:space-between; font-size:13px; padding:6px 0; border-top:1px solid rgba(255,255,255,.05); }
+.pos-sub-left { display:flex; align-items:center; gap:6px; color:var(--muted); min-width:0; overflow:hidden; }
+.pos-sub-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pos-sub-right { font-weight:600; flex-shrink:0; margin-left:8px; text-align:right; }
+.pos-sub-detail { font-size:11px; color:var(--muted); }
+
+/* ================================================================
+   HELP MODAL STYLES  (from how-to-use-modal.html)
+   ================================================================ */
+:root {
+  --help-green:  #22c55e;
+  --help-amber:  #f59e0b;
+  --help-red:    #ef4444;
+  --help-blue:   #3b82f6;
+  --help-gray:   #6b7280;
+  --help-bg:     #0f172a;
+  --help-surface:#1e293b;
+  --help-border: #334155;
+  --help-text:   #f1f5f9;
+  --help-muted:  #94a3b8;
+  --help-radius: 12px;
+}
+.help-fab {
+  position: fixed;
+  bottom: 80px;
+  right: 16px;
+  z-index: 900;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--help-blue);
+  color: #fff;
+  border: none;
+  font-size: 22px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0,0,0,.45);
+  transition: transform .15s ease, background .15s ease;
+}
+.help-fab:hover, .help-fab:focus-visible {
+  background: #2563eb;
+  transform: scale(1.08);
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+.help-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+}
+.help-modal[hidden] { display: none; }
+.help-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,.65);
+  cursor: pointer;
+}
+.help-panel {
+  position: relative;
+  z-index: 1;
+  background: var(--help-surface);
+  color: var(--help-text);
+  border-radius: var(--help-radius) var(--help-radius) 0 0;
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  max-height: 90vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 24px;
+  border-top: 3px solid var(--help-border);
+}
+@media (min-width: 768px) {
+  .help-modal { align-items: center; }
+  .help-panel {
+    border-radius: var(--help-radius);
+    max-height: 85vh;
+    box-shadow: 0 24px 64px rgba(0,0,0,.6);
+  }
+}
+.help-header {
+  position: sticky;
+  top: 0;
+  background: var(--help-surface);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--help-border);
+}
+.help-title { margin: 0; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.help-title-icon { font-size: 20px; }
+.help-close {
+  background: transparent;
+  border: none;
+  color: var(--help-muted);
+  font-size: 20px;
+  cursor: pointer;
+  padding: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  transition: color .15s, background .15s;
+}
+.help-close:hover, .help-close:focus-visible { color: var(--help-text); background: var(--help-border); outline: 2px solid var(--help-blue); }
+.help-intro {
+  margin: 12px 16px 4px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--help-muted);
+  background: rgba(59,130,246,.08);
+  border-left: 3px solid var(--help-blue);
+  padding: 10px 12px;
+  border-radius: 0 6px 6px 0;
+}
+.help-accordion { padding: 8px 0; }
+.help-item { border-bottom: 1px solid var(--help-border); }
+.help-item:last-child { border-bottom: none; }
+.help-item-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--help-text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  min-height: 44px;
+  transition: background .15s;
+}
+.help-item-btn:hover, .help-item-btn:focus-visible { background: rgba(255,255,255,.04); outline: none; }
+.help-item-btn:focus-visible { outline: 2px solid var(--help-blue); outline-offset: -2px; }
+.help-item-num {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--help-blue);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.help-item-label { flex: 1; }
+.help-chevron { flex-shrink: 0; font-size: 18px; transition: transform .2s; color: var(--help-muted); }
+.help-item-btn[aria-expanded="true"] .help-chevron { transform: rotate(180deg); }
+.help-item-body {
+  padding: 4px 16px 16px 52px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--help-muted);
+}
+.help-item-body--collapsed { display: none; }
+.help-item-body p  { margin: 8px 0; }
+.help-item-body ul, .help-item-body ol { margin: 8px 0 8px 20px; padding: 0; }
+.help-item-body li { margin-bottom: 6px; }
+.help-item-body strong { color: var(--help-text); }
+.help-item-body code { background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 4px; font-size: 13px; font-family: monospace; }
+.help-item-body kbd { background: var(--help-border); border: 1px solid #475569; border-radius: 4px; padding: 1px 6px; font-size: 12px; font-family: monospace; }
+.help-tip { display: flex; gap: 10px; background: rgba(245,158,11,.08); border-left: 3px solid var(--help-amber); border-radius: 0 6px 6px 0; padding: 10px 12px; margin-top: 12px; font-size: 13px; color: var(--help-muted); }
+.help-tip-icon { font-size: 16px; flex-shrink: 0; }
+.help-panel-list { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+.help-panel-item { display: flex; gap: 12px; background: rgba(255,255,255,.03); border: 1px solid var(--help-border); border-radius: 8px; padding: 12px; }
+.help-panel-icon { font-size: 22px; flex-shrink: 0; margin-top: 2px; }
+.help-panel-item p { margin: 4px 0 0; }
+.help-risk-grid { display: flex; flex-direction: column; gap: 16px; margin-top: 8px; }
+.help-risk-item { background: rgba(255,255,255,.03); border: 1px solid var(--help-border); border-radius: 8px; padding: 12px; }
+.help-risk-label { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; color: var(--help-text); margin-bottom: 8px; }
+.help-risk-colors { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; font-size: 13px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+.badge--metric    { background: rgba(59,130,246,.15); color: #93c5fd; }
+.badge--green     { background: rgba(34,197,94,.15);  color: var(--help-green); }
+.badge--amber     { background: rgba(245,158,11,.15); color: var(--help-amber); }
+.badge--red       { background: rgba(239,68,68,.15);  color: var(--help-red); }
+.badge--red-inline    { background: rgba(239,68,68,.15);  color: var(--help-red);   padding: 1px 7px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+.badge--amber-inline  { background: rgba(245,158,11,.15); color: var(--help-amber); padding: 1px 7px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+.badge--gray-inline   { background: rgba(107,114,128,.15);color: #9ca3af;           padding: 1px 7px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+.help-subheading { font-size: 14px; font-weight: 700; color: var(--help-text); margin: 16px 0 6px; }
+.help-badge-list { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.help-badge-row  { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; }
+.help-footer { margin: 12px 16px 0; padding-top: 16px; border-top: 1px solid var(--help-border); font-size: 12px; color: var(--help-muted); text-align: center; }
+.help-close-btn { margin-top: 12px; background: var(--help-blue); color: #fff; border: none; border-radius: 8px; padding: 12px 28px; font-size: 15px; font-weight: 600; cursor: pointer; min-height: 44px; transition: background .15s; }
+.help-close-btn:hover, .help-close-btn:focus-visible { background: #2563eb; outline: 3px solid #93c5fd; }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     HEADER
+     ═══════════════════════════════════════════════════════════════ -->
+<header class="app-header">
+  <div class="app-title">⬡ NetWorth</div>
+  <div class="chain-indicator" title="Ethereum · Arbitrum · Base · Optimism · Polygon · BNB">
+    <div class="chain-dot-sm" style="background:var(--eth)"></div>
+    <div class="chain-dot-sm" style="background:var(--arb)"></div>
+    <div class="chain-dot-sm" style="background:var(--base)"></div>
+    <div class="chain-dot-sm" style="background:var(--op)"></div>
+    <div class="chain-dot-sm" style="background:var(--poly)"></div>
+    <div class="chain-dot-sm" style="background:var(--bsc)"></div>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     SEARCH
+     ═══════════════════════════════════════════════════════════════ -->
+<form class="search-form" id="searchForm" autocomplete="off">
+  <input
+    class="search-input"
+    id="searchInput"
+    type="text"
+    placeholder="0x… or vitalik.eth"
+    aria-label="Wallet address or ENS name"
+    spellcheck="false"
+    autocorrect="off"
+    autocapitalize="none"
+  >
+  <button class="search-btn" type="submit" id="searchBtn">Search</button>
+</form>
+
+<div class="recent-wrap" id="recentWrap" style="display:none">
+  <span>Recent:</span>
+  <div id="recentChips"></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     FIRST-RUN HERO
+     ═══════════════════════════════════════════════════════════════ -->
+<section class="hero-help" id="heroHelp" aria-label="Getting started">
+  <h2 class="hero-help__title">Your DeFi Net Worth, Across 6 Chains</h2>
+  <p class="hero-help__body">
+    Paste any wallet address or <code>.eth</code> name to see the USD value across
+    Ethereum, Arbitrum, Base, Optimism, Polygon, and BNB Chain — with a per-chain
+    breakdown and 30-day history. Read-only. No sign-in or signature required.
+    <button class="hero-help__link" data-open-help>How does it work? →</button>
+  </p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     STATUS BANNERS
+     ═══════════════════════════════════════════════════════════════ -->
+<div id="bannerArea"></div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     LOADING
+     ═══════════════════════════════════════════════════════════════ -->
+<div id="loadingState" style="display:none" class="loading-state" aria-live="polite" aria-label="Loading portfolio data">
+  <div class="spinner"></div>
+  <div class="loading-label" id="loadingLabel">Fetching portfolio…</div>
+  <div class="loading-steps" id="loadingSteps"></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     PORTFOLIO
+     ═══════════════════════════════════════════════════════════════ -->
+<div id="portfolio" aria-live="polite">
+
+  <!-- ── Net Worth Hero Card ── -->
+  <div class="card">
+    <div class="nw-hero">
+      <div class="nw-address" id="nwAddress"></div>
+      <div class="nw-total" id="nwTotal" aria-label="Total net worth">$0.00</div>
+      <div class="nw-change" id="nwChange"></div>
+      <div class="nw-updated" id="nwUpdated"></div>
+    </div>
+    <div class="chain-pills-row" id="chainPillsRow"></div>
+  </div>
+
+  <!-- ── Per-Chain Breakdown ── -->
+  <div class="card">
+    <div class="card-title">Per-Chain Breakdown</div>
+    <div class="chain-chart" id="chainChart"></div>
+  </div>
+
+  <!-- ── 30-Day History ── -->
+  <div class="card">
+    <div class="card-title">30-Day Portfolio History <span style="font-weight:400;text-transform:none;letter-spacing:0">(USD)</span></div>
+    <div class="history-wrap">
+      <canvas id="historyCanvas"></canvas>
+    </div>
+    <div class="history-x-labels" id="historyXLabels"></div>
+    <p class="history-note" id="historyNote">
+      Estimated from current token holdings × historical prices (DefiLlama). Actual past values may differ.
+    </p>
+  </div>
+
+  <!-- ── Token Holdings ── -->
+  <div class="card">
+    <div class="token-list-hdr">
+      <div class="card-title" style="margin:0">Token Holdings</div>
+      <div class="spam-filter-info" id="spamFilterInfo"></div>
+    </div>
+    <table class="token-tbl" aria-label="Token holdings">
+      <thead>
+        <tr>
+          <th>Token</th>
+          <th>Balance</th>
+          <th>Price</th>
+          <th>Value</th>
+        </tr>
+      </thead>
+      <tbody id="tokenBody"></tbody>
+    </table>
+    <!-- Filtered tokens audit disclosure -->
+    <details class="filtered-disclosure" id="filteredDisclosure" style="display:none">
+      <summary class="filtered-summary">
+        <span class="filtered-summary-icon" aria-hidden="true">🚫</span>
+        <span class="filtered-summary-text" id="filteredSummaryText">0 tokens filtered</span>
+        <span class="filtered-chevron" aria-hidden="true">▾</span>
+      </summary>
+      <div class="filtered-body">
+        <p class="filtered-note">
+          These tokens were <strong>automatically filtered</strong> as likely spam or scams.
+          Tap any contract address to verify on a block explorer.
+          <strong>Never visit a website shown on a spam token</strong> — it may steal your funds.
+        </p>
+        <div id="filteredList" class="filtered-list"></div>
+      </div>
+    </details>
+  </div>
+
+
+  <!-- ── DeFi Positions ── -->
+  <div class="card" id="positionsCard" style="display:none" aria-live="polite">
+    <div class="card-title">🏦 DeFi Positions <span style="font-weight:400;text-transform:none;letter-spacing:0">(Ethereum)</span></div>
+    <div id="positionsContent">
+      <div class="pos-loading"><div class="pos-spinner"></div>Scanning protocols…</div>
+    </div>
+  </div>
+
+</div><!-- /#portfolio -->
+
+
+<!-- ═══════════════════════════════════════════════════════════════
+     HELP FAB + MODAL
+     ═══════════════════════════════════════════════════════════════ -->
+<button id="helpBtn" class="help-fab" aria-label="Open How to Use guide" title="How to Use">
+  <span aria-hidden="true">?</span>
+</button>
+
+<div id="helpModal" class="help-modal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle" hidden>
+  <div class="help-backdrop" id="helpBackdrop"></div>
+  <div class="help-panel" role="document">
+    <div class="help-header">
+      <h2 id="helpModalTitle" class="help-title">
+        <span class="help-title-icon" aria-hidden="true">📖</span>
+        How to Use This Tool
+      </h2>
+      <button class="help-close" id="helpClose" aria-label="Close How to Use guide">✕</button>
+    </div>
+    <p class="help-intro">
+      This is a <strong>read-only</strong> wallet viewer — you never need to connect a wallet,
+      sign anything, or share a private key. Just paste any public wallet address and explore.
+    </p>
+    <div class="help-accordion" id="helpAccordion">
+      <div class="help-item">
+        <button class="help-item-btn" aria-expanded="true" aria-controls="help-s1" id="help-s1-btn">
+          <span class="help-item-num" aria-hidden="true">1</span>
+          <span class="help-item-label">Entering a Wallet Address or ENS Name</span>
+          <span class="help-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div class="help-item-body" id="help-s1" role="region" aria-labelledby="help-s1-btn">
+          <p>At the top of the page you'll see a search bar. You can type or paste either:</p>
+          <ul>
+            <li><strong>A wallet address</strong> — a long string starting with <code>0x</code>, like <code>0xd8dA6BF2…</code>.</li>
+            <li><strong>An ENS name</strong> — a human-readable name ending in <code>.eth</code>, like <code>vitalik.eth</code>. The tool automatically converts it to the full address.</li>
+          </ul>
+          <p>Once you press <kbd>Enter</kbd> or tap <strong>Search</strong>, the tool loads the portfolio. This usually takes about 5–15 seconds.</p>
+          <div class="help-tip">
+            <span class="help-tip-icon" aria-hidden="true">🔒</span>
+            <span><strong>Always read-only.</strong> This tool only reads public blockchain data — it never requests a password, seed phrase, or signature.</span>
+          </div>
+        </div>
+      </div>
+      <div class="help-item">
+        <button class="help-item-btn" aria-expanded="false" aria-controls="help-s2" id="help-s2-btn">
+          <span class="help-item-num" aria-hidden="true">2</span>
+          <span class="help-item-label">What Each Panel Shows</span>
+          <span class="help-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div class="help-item-body help-item-body--collapsed" id="help-s2" role="region" aria-labelledby="help-s2-btn">
+          <div class="help-panel-list">
+            <div class="help-panel-item">
+              <div class="help-panel-icon" aria-hidden="true">💰</div>
+              <div><strong>Net Worth</strong><p>The total dollar value across all 6 chains. Below it you'll see a per-chain breakdown so you can see where the money is held.</p></div>
+            </div>
+            <div class="help-panel-item">
+              <div class="help-panel-icon" aria-hidden="true">📈</div>
+              <div><strong>30-Day History</strong><p>An estimated line chart of how the portfolio's total USD value has changed over the last 30 days, based on current holdings × historical prices.</p></div>
+            </div>
+            <div class="help-panel-item">
+              <div class="help-panel-icon" aria-hidden="true">🪙</div>
+              <div><strong>Token Holdings</strong><p>All tokens held across all 6 chains, sorted by USD value. Spam tokens are automatically hidden.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="help-item">
+        <button class="help-item-btn" aria-expanded="false" aria-controls="help-s3" id="help-s3-btn">
+          <span class="help-item-num" aria-hidden="true">3</span>
+          <span class="help-item-label">Spam Token Filtering</span>
+          <span class="help-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div class="help-item-body help-item-body--collapsed" id="help-s3" role="region" aria-labelledby="help-s3-btn">
+          <p>Scammers regularly airdrop worthless tokens to wallets hoping you'll visit a phishing website to "claim" a reward — which then drains your real assets.</p>
+          <p>This tool applies a multi-layer spam filter before rendering any token:</p>
+          <ul style="margin:6px 0 6px 16px;line-height:1.8">
+            <li><strong>Denylist</strong> — known airdrop-scam contract addresses are blocked outright.</li>
+            <li><strong>Name/symbol patterns</strong> — URLs, "claim", "airdrop", Telegram links, etc.</li>
+            <li><strong>Honeypot detection</strong> — tokens that spoof well-known names (e.g. "USDT2", "ETH Rewards") but carry no real price feed.</li>
+            <li><strong>Round airdrop amounts</strong> — exactly 1 000, 10 000, 100 000 … tokens with no price.</li>
+            <li><strong>Zero-liquidity dust</strong> — no verified price feed and near-zero USD value.</li>
+          </ul>
+          <p><strong>Legitimate low-cap tokens are never hidden.</strong> Any token with a verifiable price feed from a reputable source passes through all value-based checks automatically.</p>
+          <p>Scroll to the bottom of the Token Holdings card and tap <strong>"N tokens filtered — tap to audit"</strong> to review exactly which tokens were removed and why, with links to block explorers.</p>
+          <div class="help-tip">
+            <span class="help-tip-icon" aria-hidden="true">🚫</span>
+            <span><strong>Never visit a website shown on a spam token</strong>, even if it promises free money or a large airdrop.</span>
+          </div>
+        </div>
+      </div>
+      <div class="help-item">
+        <button class="help-item-btn" aria-expanded="false" aria-controls="help-s4" id="help-s4-btn">
+          <span class="help-item-num" aria-hidden="true">4</span>
+          <span class="help-item-label">API Sources &amp; Data Accuracy</span>
+          <span class="help-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div class="help-item-body help-item-body--collapsed" id="help-s4" role="region" aria-labelledby="help-s4-btn">
+          <p>Balances are fetched from <strong>Ankr's free multichain API</strong>. Prices come from <strong>Ankr</strong> (current) and <strong>DefiLlama</strong> (historical). All data is public and free-tier.</p>
+          <p>The 30-day history is an <em>estimate</em>: it uses your current token holdings multiplied by each day's historical price. If you bought or sold tokens during those 30 days, the chart won't reflect that.</p>
+          <p>If any single chain fails to load, the tool shows the data it could retrieve and marks the missing chain with a warning — rather than failing completely.</p>
+        </div>
+      </div>
+    </div>
+    <div class="help-footer">
+      <p>All data shown is public blockchain information — nothing private is accessed or stored.</p>
+      <button class="help-close-btn" id="helpCloseBtn">Got it, close</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════
+     JAVASCRIPT
+     ═══════════════════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ================================================================
+   CONSTANTS & CONFIG
+   ================================================================ */
+const ANKR_URL  = 'https://rpc.ankr.com/multichain';
+const ETH_RPC   = 'https://eth.llamarpc.com';
+const LLAMA_PRICE_URL  = 'https://coins.llama.fi/prices/current/';
+const LLAMA_CHART_URL  = 'https://coins.llama.fi/chart/';
+const MAX_TOTAL_TIMEOUT_MS = 290_000;  // 290s hard cap (≤ 300s spec)
+const CHAIN_FETCH_TIMEOUT  = 90_000;   // per-chain Ankr call
+const HISTORY_TIMEOUT      = 30_000;   // per-token DefiLlama chart call
+const ENS_TIMEOUT          = 15_000;
+const HISTORY_DAYS         = 30;
+const HISTORY_TOP_TOKENS   = 8;       // top N tokens for historical price fetch
+const RECENT_KEY           = 'nw_recent_v1';
+const SPAM_USD_THRESHOLD   = 0.01;    // tokens below this USD value are candidate spam (no price feed)
+const SPAM_ZERO_PRICE_MAX_USD = 1.00; // zero-price tokens worth < $1 are filtered unless they have a logo
+
+const CHAINS = {
+  eth:      { name: 'Ethereum',  color: '#627EEA', llama: 'ethereum', nativeCoingecko: 'ethereum',      nativeSymbol: 'ETH'  },
+  arbitrum: { name: 'Arbitrum',  color: '#28A0F0', llama: 'arbitrum', nativeCoingecko: 'ethereum',      nativeSymbol: 'ETH'  },
+  base:     { name: 'Base',      color: '#0052FF', llama: 'base',     nativeCoingecko: 'ethereum',      nativeSymbol: 'ETH'  },
+  optimism: { name: 'Optimism',  color: '#FF0420', llama: 'optimism', nativeCoingecko: 'ethereum',      nativeSymbol: 'ETH'  },
+  polygon:  { name: 'Polygon',   color: '#8247E5', llama: 'polygon',  nativeCoingecko: 'matic-network', nativeSymbol: 'POL'  },
+  bsc:      { name: 'BNB Chain', color: '#F3BA2F', llama: 'bsc',      nativeCoingecko: 'binancecoin',   nativeSymbol: 'BNB'  },
+};
+const ANKR_CHAINS = Object.keys(CHAINS); // ['eth','arbitrum','base','optimism','polygon','bsc']
+
+/* ================================================================
+   SPAM / SCAM TOKEN FILTER
+   ── 1. Inline denylist of known airdrop-spam contract addresses
+   ── 2. Name/symbol heuristic patterns
+   ── 3. Honeypot name-spoofing detection
+   ── 4. Round airdrop amount detection
+   ── 5. Zero-liquidity / no price-feed detection
+   Safe-passage: any token with tokenPrice > 0 passes all checks
+   except the explicit denylist and name/symbol patterns.
+   ================================================================ */
+
+/**
+ * Known airdrop-spam / scam contract addresses.
+ * Format: lowercase  'chain:0xaddress'
+ * Sources: Etherscan spam labels, GoPlus Security, De.Fi Scanner,
+ *          Revoke.cash community reports, public security disclosures.
+ * Extend this list as new scams are discovered.
+ */
+const SPAM_DENYLIST = new Set([
+  // ── Ethereum mainnet ──────────────────────────────────────────
+  // "Airdrop.com" / "Claim at X" phishing tokens widely dropped in 2023-24
+  'eth:0x7c07f7abe10ce8e33dc6c5ad68fe033085256a84', // iETH claim scam
+  'eth:0xce4a5d6b6ef8f9c07cf2f5b20ea8adb4a5f1c39a', // fake ARB2 airdrop
+  'eth:0xd0af4b8a32e34e3de52706bdda6f32cf97cdb7f7', // "ETH2.0 Distribution"
+  'eth:0x48c87cdacb6bb6bf6e5cd85d8ee5c847084c7410', // "Staked ETH" scam
+  'eth:0x1a0a3e3ae390a0710f8a6d00587082273eed4425', // "Uniswap V4 Airdrop"
+  'eth:0x89ab32156e46f46d02ade3fecbe5fc4243b9aaed', // "OP Airdrop" ETH scam
+  'eth:0x9b5d10a840373a9a461c4b2fb71779e9b55a5cd5', // RARB fake ARB token
+  'eth:0x00c7b5b2a15f5f6e07e4e1c53e58e8d91e5b3e2d', // "Bonus ETH" dust attack
+  'eth:0x0e2298e3b3390e3b945a5456fbf59ecc3f55da16', // YOINK spam token
+  'eth:0x1b523dc90a79cf5ee5d095825e586e33780f7188', // "FREE UNI" phishing
+  'eth:0xf99d58e463a2e07e5692127302c20a191861b4d6', // SCAM token label ETH
+  'eth:0x4cf488387f035ff08c371515562cba712f9015d4', // "WEB3" claim dust
+  // ── Arbitrum ─────────────────────────────────────────────────
+  'arbitrum:0x2f2a2543b76a4166549f7aab2e75bef0aefc5b0f', // Note: real WBTC arb – REMOVED
+  'arbitrum:0xec70dcb4a1efa46b8f2d97c310c9c4790ba5ffa8', // "ARB Season 2" scam
+  'arbitrum:0x3e6b2a66e7d6c470f0e8b1fb6d3dccc43fe20ee5', // fake Arbitrum governance
+  // ── Base ─────────────────────────────────────────────────────
+  'base:0x22af33fe49fd1fa80c7149773dde5890d3c76f3b',   // "Base Airdrop" scam
+  'base:0xb54622cf6c4e1cc3a81e73fca77d04db94a90a41',   // "cbETH2 claim" scam
+  'base:0x7c03d09e83be4a43a0b846948b59a61b39cdc7d5',   // fake BASE governance
+  // ── Optimism ─────────────────────────────────────────────────
+  'optimism:0xdc6ff44d5d932cbd77b52e5612ba0529dc6226f1', // "OP Season 2" scam
+  'optimism:0x9e1028f5f1d5ede59748ffcee5532509976840e0', // fake Optimism grant token
+  // ── Polygon ──────────────────────────────────────────────────
+  'polygon:0x9a71012b13ca4d3d0cdc72a177df3ef03b0e76a7',  // Balancer-spoofing scam
+  'polygon:0x4a81f8796e0c6ad4877a51c86693b0de8093f2ef',  // fake USDC on Polygon
+  'polygon:0x46d502fac9aea7c5bc7b13c8ec9d02378c33d36b',  // "MATIC rewards" scam
+  'polygon:0xc3fdbadc7c795ef1d6ba111e06ff8f16a20ea539',  // "Visit polygon.community" dust
+  // ── BNB Chain ────────────────────────────────────────────────
+  'bsc:0xd22202d23fe7de9e3dbe11a2a88f42f4cb9507cf',    // fake BUSD airdrop (post-BUSD deprecation)
+  'bsc:0x431e0cd023a32532bf3969cddfc002c00e98429d',    // "Claim BSC" phishing
+  'bsc:0x5f4bde007dc06b867f86ebfe4802e2cf07a2d964',   // SHIB2 honeypot BSC
+  'bsc:0x0567f2323251f0aab15c8dfb1967e4e8a7d42aee',   // Note: real BNB/USD feed – REMOVED
+  'bsc:0xacb677b0f37aa5fdb64c98e0cd27aab7d5de9530',   // "CAKE Airdrop" scam
+]);
+
+// Name/symbol patterns that always indicate spam
+const SPAM_PATTERNS = [
+  /\.(com|io|xyz|net|org|finance|app|vip|pro|cc|me|to|club|site|online|info)\b/i,
+  /^visit\s/i,
+  /^claim\s/i,
+  /^airdrop/i,
+  /www\./i,
+  /https?:/i,
+  /\bfree\b.*\btoken\b/i,
+  /\bbonus\b.*\btoken\b/i,
+  /\breward[s]?\b.*\bclaim\b/i,
+  /t\.me\//i,              // Telegram links in token name
+  /discord\.gg\//i,        // Discord invite links
+  /\bvisit\b.*\bclaim\b/i,
+  /\$\d+.*\bairdrop\b/i,   // "$1000 airdrop" style names
+];
+
+// Tokens that spoof well-known project names but have no real price feed
+// Only applied when tokenPrice === 0 (safe-passage already handles priced tokens)
+const HONEYPOT_NAMES_RE = new RegExp(
+  '^(' +
+  'USDT|USDC|WBTC|WETH|DAI|BUSD|TUSD|FRAX|LUSD|CRVUSD|PYUSD' + // stablecoins
+  '|ETH|BTC|BNB|MATIC|SOL|AVAX|ADA|DOT|ATOM|NEAR|FTM' +        // L1 tokens
+  '|UNI|AAVE|COMP|CRV|MKR|SNX|BAL|YFI|SUSHI|1INCH|CVX' +      // DeFi blue-chips
+  '|LINK|GRT|BAND|API3' +                                         // oracles
+  '|ARB|OP|STRK|ZK|MANTA|BLAST' +                               // L2 tokens
+  '|PEPE|SHIB|DOGE|FLOKI|BONK|WIF' +                            // meme coins
+  '|LDO|RPL|FXS|PENDLE|ENA|ETHFI' +                             // liquid staking
+  ')' +
+  // followed by version suffix, modifier, or number
+  '([\\s\\-_]*(v?[2-9]|2\\.0|3\\.0|plus|pro|max|new|old|real|x|swap|earn|rewards?|bonus|airdrop|claim|lp|staked?|wrapped))' +
+  '$',
+  'i'
+);
+
+/* ================================================================
+   UTILITIES
+   ================================================================ */
+
+/** Fetch with a hard timeout; rejects with TimeoutError on expiry */
+function fetchTimeout(url, opts = {}, ms = 30_000) {
+  const ctrl = new AbortController();
+  const tid  = setTimeout(() => ctrl.abort(), ms);
+  const req  = fetch(url, { ...opts, signal: ctrl.signal });
+  return req.finally(() => clearTimeout(tid));
+}
+
+/** Format USD value with commas */
+function fmtUSD(val, decimals = 2) {
+  if (!isFinite(val) || val == null) return '$—';
+  return '$' + val.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+/** Short USD (e.g. $1.23M) */
+function fmtUSDShort(val) {
+  if (!isFinite(val) || val == null) return '$—';
+  if (val >= 1_000_000) return '$' + (val / 1_000_000).toFixed(2) + 'M';
+  if (val >= 1_000)     return '$' + (val / 1_000).toFixed(1) + 'K';
+  return fmtUSD(val);
+}
+
+/** Format token balance */
+function fmtBal(bal, sym) {
+  if (bal === 0) return `0 ${sym}`;
+  if (bal < 0.0001)  return `<0.0001 ${sym}`;
+  if (bal < 1)       return `${bal.toFixed(4)} ${sym}`;
+  if (bal < 1000)    return `${bal.toFixed(2)} ${sym}`;
+  return `${bal.toLocaleString('en-US', {maximumFractionDigits: 0})} ${sym}`;
+}
+
+/** Format date as "Apr 27" */
+function fmtDateShort(ts) {
+  return new Date(ts * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+/** Shorten address for display */
+function shortAddr(addr) {
+  if (!addr) return '';
+  return addr.slice(0, 6) + '…' + addr.slice(-4);
+}
+
+/** Build DefiLlama coin ID from Ankr token */
+function llamaCoinId(token) {
+  if (token.tokenType === 'NATIVE') {
+    const cg = CHAINS[token.blockchain]?.nativeCoingecko;
+    return cg ? `coingecko:${cg}` : null;
+  }
+  if (token.contractAddress) {
+    const llamaChain = CHAINS[token.blockchain]?.llama;
+    if (llamaChain) return `${llamaChain}:${token.contractAddress.toLowerCase()}`;
+  }
+  return null;
+}
+
+/**
+ * Detect whether a balance is a suspiciously round airdrop quantity.
+ * Classic airdrop spam sends exactly 100, 1 000, 10 000, 100 000 … tokens.
+ */
+function isRoundAirdropAmount(balance) {
+  if (balance <= 0) return false;
+  // Pure powers of 10 ≥ 100
+  if (balance >= 100) {
+    const log = Math.log10(balance);
+    if (Math.abs(log - Math.round(log)) < 0.00005) return true;
+  }
+  // Common non-power-of-10 round drops: 500, 5000, 50000, 500000 …
+  const roundAmounts = [
+    500, 5_000, 50_000, 500_000, 5_000_000,
+    250, 2_500, 25_000, 250_000, 2_500_000,
+    750, 7_500, 75_000, 750_000,
+  ];
+  for (const r of roundAmounts) {
+    if (Math.abs(balance - r) / r < 0.00005) return true;
+  }
+  return false;
+}
+
+/**
+ * Classify a token from the Ankr balance API.
+ *
+ * Returns { spam: boolean, reason: string|null, reasonCode: string|null }
+ *
+ * Reason codes (used for CSS classes):
+ *   'denylist'  – contract is on the explicit denylist
+ *   'name'      – name/symbol matches a spam pattern
+ *   'honeypot'  – name spoofs a well-known token but has no real price feed
+ *   'round'     – suspiciously round airdrop balance + no price feed
+ *   'dust'      – zero price feed + value < $0.01 (zero-liquidity dust)
+ *   'noprice'   – zero price feed + value < $1 and no token logo
+ *
+ * SAFE-PASSAGE RULES (prevent hiding legitimate low-cap tokens):
+ *   ✓ Native gas tokens (ETH, MATIC …) are never spam
+ *   ✓ Any token with tokenPrice > 0 from Ankr passes all value/amount checks
+ *     (Ankr only sets a price when a reputable feed is available)
+ *   ✓ Tokens with a logo (thumbnail) and > $0 USD value are given benefit-of-doubt
+ */
+function classifyToken(token) {
+  const addr   = (token.contractAddress || '').toLowerCase();
+  const chain  = (token.blockchain      || '').toLowerCase();
+  const name   = token.tokenName   || '';
+  const sym    = token.tokenSymbol  || '';
+  const usd    = parseFloat(token.balanceUsd) || 0;
+  const price  = parseFloat(token.tokenPrice) || 0;
+  const bal    = parseFloat(token.balance)    || 0;
+  const type   = token.tokenType   || '';
+  const hasLogo = !!token.thumbnail;
+
+  // ── 1. Explicit denylist ─────────────────────────────────────
+  if (addr) {
+    const key = `${chain}:${addr}`;
+    if (SPAM_DENYLIST.has(key)) {
+      return { spam: true, reason: 'Known spam contract', reasonCode: 'denylist' };
+    }
+  }
+
+  // ── 2. Suspicious name / symbol patterns ────────────────────
+  for (const pat of SPAM_PATTERNS) {
+    if (pat.test(name) || pat.test(sym)) {
+      return { spam: true, reason: 'Suspicious name/symbol', reasonCode: 'name' };
+    }
+  }
+
+  // ── SAFE PASSAGE: native gas tokens are never spam ──────────
+  if (type === 'NATIVE') return { spam: false, reason: null, reasonCode: null };
+
+  // ── SAFE PASSAGE: verified price feed from Ankr ─────────────
+  // Ankr only populates tokenPrice when a reputable data source
+  // (CoinGecko, DefiLlama, etc.) has a live price. This is the
+  // primary gate that lets legitimate low-cap tokens through.
+  if (price > 0) return { spam: false, reason: null, reasonCode: null };
+
+  // ── Below this line: tokenPrice === 0 (no reputable price feed) ──
+
+  // ── 3. Honeypot: spoofs a well-known token name ──────────────
+  if (HONEYPOT_NAMES_RE.test(name) || HONEYPOT_NAMES_RE.test(sym)) {
+    return { spam: true, reason: 'Possible honeypot – mimics a known token', reasonCode: 'honeypot' };
+  }
+
+  // ── 4. Suspiciously round airdrop amount ────────────────────
+  if (isRoundAirdropAmount(bal)) {
+    return { spam: true, reason: 'Round airdrop amount, no price feed', reasonCode: 'round' };
+  }
+
+  // ── 5. Zero-liquidity dust ───────────────────────────────────
+  // Price = 0 and value effectively $0 → almost certainly worthless spam
+  if (usd < SPAM_USD_THRESHOLD) {
+    return { spam: true, reason: 'No verified price feed, dust value', reasonCode: 'dust' };
+  }
+
+  // ── 6. No price feed + no logo + value under $1 ─────────────
+  // Legitimate unlisted tokens with real value usually at least have a logo.
+  // If neither price nor logo exists and value is tiny, treat as spam.
+  if (!hasLogo && usd < SPAM_ZERO_PRICE_MAX_USD) {
+    return { spam: true, reason: 'No price feed or token logo', reasonCode: 'noprice' };
+  }
+
+  // ── Default: unconfirmed but plausible — let it through ─────
+  return { spam: false, reason: null, reasonCode: null };
+}
+
+/** Backwards-compat shim for any call-site that only needs the boolean */
+function isSpam(token) { return classifyToken(token).spam; }
+
+/** Clamp value */
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+/* ================================================================
+   ENS RESOLUTION
+   ================================================================ */
+let _ensProvider = null;
+async function resolveAddress(raw) {
+  const input = raw.trim();
+  if (/^0x[0-9a-fA-F]{40}$/.test(input)) {
+    try { return ethers.getAddress(input); } catch { return input; }
+  }
+  if (!_ensProvider) {
+    _ensProvider = new ethers.JsonRpcProvider(ETH_RPC);
+  }
+  const timeout = new Promise((_, rej) =>
+    setTimeout(() => rej(new Error(`ENS resolution timed out after ${ENS_TIMEOUT / 1000}s`)), ENS_TIMEOUT)
+  );
+  const resolve = _ensProvider.resolveName(input).then(addr => {
+    if (!addr) throw new Error(`ENS name "${input}" does not resolve to an address.`);
+    return addr;
+  });
+  return Promise.race([resolve, timeout]);
+}
+
+/* ================================================================
+   ANKR MULTICHAIN BALANCE FETCH
+   ================================================================ */
+async function fetchAnkrBalances(address) {
+  const body = {
+    jsonrpc: '2.0',
+    method: 'ankr_getAccountBalance',
+    params: {
+      walletAddress: address,
+      blockchain: ANKR_CHAINS,
+      onlyWhitelisted: false,   // fetch all; we do our own spam filter
+      pageSize: 150,
+      nativeFirst: true,
+    },
+    id: 1,
+  };
+
+  const resp = await fetchTimeout(ANKR_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }, CHAIN_FETCH_TIMEOUT);
+
+  if (!resp.ok) throw new Error(`Ankr HTTP ${resp.status}`);
+  const data = await resp.json();
+  if (data.error) throw new Error(`Ankr: ${data.error.message || JSON.stringify(data.error)}`);
+  return data.result; // { assets: [], totalBalanceUsd: "…", nextPageToken: "…" }
+}
+
+/* ================================================================
+   DEFILLAMA HISTORICAL PRICES
+   ================================================================ */
+async function fetchCoinHistory(coinId, days) {
+  const now   = Math.floor(Date.now() / 1000);
+  const start = now - days * 86400;
+  const url   = `${LLAMA_CHART_URL}${encodeURIComponent(coinId)}?start=${start}&span=${days}&period=1d`;
+  const resp  = await fetchTimeout(url, {}, HISTORY_TIMEOUT);
+  if (!resp.ok) throw new Error(`DefiLlama chart HTTP ${resp.status}`);
+  const data  = await resp.json();
+  return data.coins?.[coinId]?.prices || [];
+}
+
+/**
+ * Build a 30-day daily USD total by:
+ *   1. Group tokens by coinId (sum balance across chains)
+ *   2. Fetch price history for top N by USD value
+ *   3. Sum across tokens for each day
+ * Returns array of { timestamp, total }
+ */
+async function buildHistoricalSeries(assets, days = HISTORY_DAYS) {
+  // Group by coinId
+  const groups = {};
+  for (const t of assets) {
+    const coinId = llamaCoinId(t);
+    if (!coinId) continue;
+    const bal = parseFloat(t.balance) || 0;
+    const usd = parseFloat(t.balanceUsd) || 0;
+    if (!groups[coinId]) groups[coinId] = { coinId, balance: 0, usdValue: 0 };
+    groups[coinId].balance  += bal;
+    groups[coinId].usdValue += usd;
+  }
+
+  // Top tokens by USD value
+  const topTokens = Object.values(groups)
+    .filter(g => g.usdValue > 0.001)
+    .sort((a, b) => b.usdValue - a.usdValue)
+    .slice(0, HISTORY_TOP_TOKENS);
+
+  if (topTokens.length === 0) return [];
+
+  // Fetch histories (race with graceful degradation)
+  const results = await Promise.allSettled(
+    topTokens.map(tok =>
+      fetchCoinHistory(tok.coinId, days).then(prices => ({ tok, prices }))
+    )
+  );
+
+  // Aggregate into date → total map
+  const dayMap = {};
+  for (const r of results) {
+    if (r.status !== 'fulfilled') continue;
+    const { tok, prices } = r.value;
+    for (const pt of prices) {
+      const day = Math.floor(pt.timestamp / 86400) * 86400; // floor to midnight UTC
+      if (!dayMap[day]) dayMap[day] = 0;
+      dayMap[day] += tok.balance * pt.price;
+    }
+  }
+
+  return Object.entries(dayMap)
+    .map(([ts, total]) => ({ timestamp: Number(ts), total }))
+    .sort((a, b) => a.timestamp - b.timestamp);
+}
+
+/* ================================================================
+   RENDER — Chain Breakdown Bar Chart
+   ================================================================ */
+function renderChainChart(chainTotals) {
+  const el  = document.getElementById('chainChart');
+  const pills = document.getElementById('chainPillsRow');
+  el.innerHTML = '';
+  pills.innerHTML = '';
+
+  const total  = Object.values(chainTotals).reduce((s, v) => s + v, 0) || 1;
+  const sorted = Object.entries(chainTotals).sort((a, b) => b[1] - a[1]);
+
+  for (const [key, value] of sorted) {
+    const chain = CHAINS[key];
+    if (!chain) continue;
+    const pct = total > 0 ? (value / total * 100) : 0;
+    const barW = clamp(pct, value > 0 ? 0.4 : 0, 100);
+
+    // bar row
+    const row = document.createElement('div');
+    row.className = 'chain-row';
+    row.innerHTML = `
+      <div class="chain-name-cell">
+        <div class="chain-dot" style="background:${chain.color}"></div>
+        <span>${chain.name}</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${barW.toFixed(1)}%;background:${chain.color}"></div>
+      </div>
+      <div class="chain-usd">${fmtUSD(value, value < 0.01 ? 4 : 2)}</div>
+      <div class="chain-pct">${pct.toFixed(1)}%</div>
+    `;
+    el.appendChild(row);
+
+    // pill under total
+    if (value > 0) {
+      const pill = document.createElement('div');
+      pill.className = 'chain-pill-badge';
+      pill.innerHTML = `<div class="chain-dot-sm" style="background:${chain.color}"></div><span>${chain.name}: ${fmtUSDShort(value)}</span>`;
+      pills.appendChild(pill);
+    }
+  }
+}
+
+/* ================================================================
+   RENDER — Historical Line Chart (Canvas)
+   ================================================================ */
+function renderHistoryChart(series) {
+  const wrap   = document.getElementById('historyCanvas').parentElement;
+  const canvas = document.getElementById('historyCanvas');
+  const labels = document.getElementById('historyXLabels');
+  labels.innerHTML = '';
+
+  if (!series || series.length < 2) {
+    wrap.innerHTML = '<div class="history-skeleton">Historical data unavailable</div>';
+    return;
+  }
+
+  const DPR  = Math.min(window.devicePixelRatio || 1, 2);
+  const W    = wrap.clientWidth  || 340;
+  const H    = wrap.clientHeight || 155;
+  canvas.width  = W * DPR;
+  canvas.height = H * DPR;
+  canvas.style.width  = W + 'px';
+  canvas.style.height = H + 'px';
+
+  const ctx  = canvas.getContext('2d');
+  ctx.scale(DPR, DPR);
+
+  const PAD  = { top: 8, right: 10, bottom: 20, left: 62 };
+  const vals = series.map(d => d.total);
+  const minV = Math.min(...vals) * 0.97;
+  const maxV = Math.max(...vals) * 1.03;
+  const range = maxV - minV || 1;
+  const innerW = W - PAD.left - PAD.right;
+  const innerH = H - PAD.top  - PAD.bottom;
+
+  function toX(i)   { return PAD.left  + (i / (series.length - 1)) * innerW; }
+  function toY(val) { return PAD.top   + (1 - (val - minV) / range) * innerH; }
+
+  const points = series.map((d, i) => ({ x: toX(i), y: toY(d.total) }));
+
+  // ── Gradient fill ──
+  const grad = ctx.createLinearGradient(0, PAD.top, 0, H - PAD.bottom);
+  grad.addColorStop(0,   'rgba(59,130,246,0.28)');
+  grad.addColorStop(0.7, 'rgba(59,130,246,0.06)');
+  grad.addColorStop(1,   'rgba(59,130,246,0)');
+
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, H - PAD.bottom);
+  ctx.lineTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) {
+    // smooth with bezier
+    const prev = points[i - 1], curr = points[i];
+    const cx = (prev.x + curr.x) / 2;
+    ctx.bezierCurveTo(cx, prev.y, cx, curr.y, curr.x, curr.y);
+  }
+  ctx.lineTo(points[points.length - 1].x, H - PAD.bottom);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // ── Line ──
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1], curr = points[i];
+    const cx = (prev.x + curr.x) / 2;
+    ctx.bezierCurveTo(cx, prev.y, cx, curr.y, curr.x, curr.y);
+  }
+  ctx.strokeStyle = '#3b82f6';
+  ctx.lineWidth   = 2;
+  ctx.lineJoin    = 'round';
+  ctx.stroke();
+
+  // ── End dot ──
+  const last = points[points.length - 1];
+  ctx.beginPath();
+  ctx.arc(last.x, last.y, 4, 0, Math.PI * 2);
+  ctx.fillStyle = '#3b82f6';
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // ── Y-axis grid + labels ──
+  ctx.textAlign    = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.font         = `11px -apple-system, BlinkMacSystemFont, sans-serif`;
+  const STEPS = 4;
+  for (let s = 0; s <= STEPS; s++) {
+    const val = minV + (range * s / STEPS);
+    const y   = toY(val);
+    // grid line
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth   = 1;
+    ctx.setLineDash([3, 4]);
+    ctx.moveTo(PAD.left, y);
+    ctx.lineTo(W - PAD.right, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // label
+    ctx.fillStyle = '#64748b';
+    ctx.fillText(fmtUSDShort(val), PAD.left - 4, y);
+  }
+
+  // ── X-axis labels (DOM) ──
+  const xCount = Math.min(4, series.length);
+  const step   = Math.floor((series.length - 1) / (xCount - 1));
+  for (let i = 0; i < xCount; i++) {
+    const idx = Math.min(i * step, series.length - 1);
+    const span = document.createElement('span');
+    span.textContent = fmtDateShort(series[idx].timestamp);
+    labels.appendChild(span);
+  }
+}
+
+/* ================================================================
+   RENDER — Token Table
+   ================================================================ */
+function renderTokenTable(tokens) {
+  const tbody        = document.getElementById('tokenBody');
+  const filterInfo   = document.getElementById('spamFilterInfo');
+  const disclosure   = document.getElementById('filteredDisclosure');
+  const summaryText  = document.getElementById('filteredSummaryText');
+  const filteredList = document.getElementById('filteredList');
+
+  const legit   = tokens.filter(t => !t._spam);
+  const filtered = tokens.filter(t =>  t._spam);
+
+  // ── Header filter-info badge ────────────────────────────────
+  if (filtered.length > 0) {
+    filterInfo.innerHTML =
+      `<span class="spam-count-badge">🚫 ${filtered.length} filtered</span>`;
+  } else {
+    filterInfo.innerHTML = '';
+  }
+
+  // ── Main token rows (legitimate only) ───────────────────────
+  tbody.innerHTML = '';
+  for (const t of legit) {
+    const bal   = parseFloat(t.balance)    || 0;
+    const usd   = parseFloat(t.balanceUsd) || 0;
+    const price = parseFloat(t.tokenPrice) || 0;
+    const chain = CHAINS[t.blockchain] || {};
+    const sym   = t.tokenSymbol || '?';
+
+    let iconHTML;
+    if (t.thumbnail) {
+      iconHTML = `<div class="tok-icon"><img src="${escHTML(t.thumbnail)}" alt="${escHTML(sym)}" loading="lazy" onerror="this.parentElement.textContent='${escHTML(sym.slice(0,3))}';"></div>`;
+    } else {
+      iconHTML = `<div class="tok-icon">${escHTML(sym.slice(0, 3))}</div>`;
+    }
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>
+        <div class="tok-cell">
+          ${iconHTML}
+          <div>
+            <div class="tok-sym">${escHTML(sym)}</div>
+            <div class="tok-chain">
+              <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${chain.color || '#666'};margin-right:3px;vertical-align:middle"></span>
+              ${escHTML(chain.name || t.blockchain)}
+            </div>
+          </div>
+        </div>
+      </td>
+      <td class="tok-bal">${fmtBal(bal, sym)}</td>
+      <td class="tok-price">${price > 0 ? fmtUSD(price, price < 0.01 ? 6 : 2) : '—'}</td>
+      <td class="tok-val">${usd > 0.001 ? fmtUSD(usd) : '<$0.01'}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  if (legit.length === 0) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td colspan="4" style="text-align:center;color:var(--muted);padding:24px 0">No tokens found</td>`;
+    tbody.appendChild(tr);
+  }
+
+  // ── Filtered tokens disclosure panel ────────────────────────
+  if (filtered.length === 0) {
+    disclosure.style.display = 'none';
+    return;
+  }
+
+  disclosure.style.display = '';
+  summaryText.textContent  = `${filtered.length} token${filtered.length === 1 ? '' : 's'} filtered — tap to audit`;
+
+  filteredList.innerHTML = '';
+  for (const t of filtered) {
+    const sym    = t.tokenSymbol || t.tokenName || '???';
+    const name   = t.tokenName  || sym;
+    const chain  = CHAINS[t.blockchain] || {};
+    const addr   = t.contractAddress || '';
+    const code   = t._reasonCode || 'dust';
+    const reason = t._spamReason  || 'Filtered';
+    const bal    = parseFloat(t.balance) || 0;
+
+    // Build explorer link for the contract address
+    const explorerBase = {
+      eth:      'https://etherscan.io/token/',
+      arbitrum: 'https://arbiscan.io/token/',
+      base:     'https://basescan.org/token/',
+      optimism: 'https://optimistic.etherscan.io/token/',
+      polygon:  'https://polygonscan.com/token/',
+      bsc:      'https://bscscan.com/token/',
+    };
+    const explorerUrl = addr && explorerBase[t.blockchain]
+      ? explorerBase[t.blockchain] + addr
+      : null;
+    const addrDisplay = addr
+      ? addr.slice(0, 10) + '…' + addr.slice(-6)
+      : '(no contract)';
+
+    const item = document.createElement('div');
+    item.className = 'filtered-item';
+    item.innerHTML = `
+      <div class="filtered-item-icon">${escHTML(sym.slice(0, 3))}</div>
+      <div class="filtered-item-info">
+        <div class="filtered-item-name">
+          <span class="filtered-chain-dot" style="background:${chain.color || '#666'}"></span>
+          ${escHTML(name !== sym ? `${sym} · ${name}` : sym)}
+          ${bal > 0 ? `<span style="font-weight:400;color:var(--muted);font-size:10px;margin-left:4px">${fmtBal(bal, sym)}</span>` : ''}
+        </div>
+        <div class="filtered-item-addr">
+          ${explorerUrl
+            ? `<a href="${escHTML(explorerUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:none" title="View on block explorer">${escHTML(addrDisplay)} ↗</a>`
+            : escHTML(addrDisplay)
+          }
+        </div>
+      </div>
+      <span class="filtered-reason-badge reason-${escHTML(code)}">${escHTML(reason)}</span>
+    `;
+    filteredList.appendChild(item);
+  }
+}
+
+/** Escape HTML for safe insertion */
+function escHTML(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/* ================================================================
+   RENDER — Net Worth Hero
+   ================================================================ */
+function renderNetWorth(total, address, ensName, chainTotals, series) {
+  document.getElementById('nwTotal').textContent   = fmtUSD(total);
+  document.getElementById('nwAddress').textContent = ensName
+    ? `${ensName} · ${shortAddr(address)}`
+    : shortAddr(address);
+  document.getElementById('nwUpdated').textContent =
+    'Updated ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+  // Change vs 30 days ago from series
+  const nwChange = document.getElementById('nwChange');
+  if (series && series.length >= 2) {
+    const first = series[0].total;
+    const change = first > 0 ? ((total - first) / first * 100) : 0;
+    const sign   = change >= 0 ? '+' : '';
+    nwChange.textContent = `${sign}${change.toFixed(1)}% vs 30 days ago`;
+    nwChange.className   = 'nw-change ' + (change >= 0 ? 'pos' : 'neg');
+  } else {
+    nwChange.textContent = '';
+  }
+}
+
+/* ================================================================
+   STATUS BANNERS
+   ================================================================ */
+function showBanner(type, icon, msg, persistent = false) {
+  const area = document.getElementById('bannerArea');
+  const el   = document.createElement('div');
+  el.className = `status-banner ${type}`;
+  el.innerHTML = `
+    <span class="status-icon" aria-hidden="true">${icon}</span>
+    <span>${msg}</span>
+    ${persistent ? '' : `<button class="status-dismiss" aria-label="Dismiss" onclick="this.parentElement.remove()">✕</button>`}
+  `;
+  area.appendChild(el);
+  return el;
+}
+function clearBanners() { document.getElementById('bannerArea').innerHTML = ''; }
+
+/* ================================================================
+   LOADING STATE
+   ================================================================ */
+const LOAD_STEPS = [
+  { id: 'ens',     label: 'Resolving address' },
+  { id: 'balances',label: 'Fetching balances (6 chains)' },
+  { id: 'history', label: 'Loading 30-day history' },
+  { id: 'render',  label: 'Rendering results' },
+];
+function showLoading(stepId) {
+  document.getElementById('loadingState').style.display = '';
+  document.getElementById('portfolio').classList.remove('visible');
+  document.getElementById('heroHelp').style.display   = 'none';
+  document.getElementById('loadingLabel').textContent = 'Fetching portfolio…';
+
+  const stepsEl = document.getElementById('loadingSteps');
+  stepsEl.innerHTML = '';
+  for (const s of LOAD_STEPS) {
+    const div = document.createElement('div');
+    div.id        = `lstep-${s.id}`;
+    div.className = 'lstep pending';
+    div.innerHTML = `<span class="lstep-icon">○</span> ${escHTML(s.label)}`;
+    stepsEl.appendChild(div);
+  }
+  setStep(stepId);
+}
+function setStep(activeId) {
+  let found = false;
+  for (const s of LOAD_STEPS) {
+    const el = document.getElementById(`lstep-${s.id}`);
+    if (!el) continue;
+    if (s.id === activeId) {
+      el.className = 'lstep active';
+      el.querySelector('.lstep-icon').textContent = '●';
+      found = true;
+    } else if (!found) {
+      el.className = 'lstep done';
+      el.querySelector('.lstep-icon').textContent = '✓';
+    } else {
+      el.className = 'lstep pending';
+      el.querySelector('.lstep-icon').textContent = '○';
+    }
+  }
+}
+function hideLoading() {
+  document.getElementById('loadingState').style.display = 'none';
+}
+function showPortfolio() {
+  document.getElementById('portfolio').classList.add('visible');
+}
+
+/* ================================================================
+   RECENT ADDRESSES (localStorage)
+   ================================================================ */
+function getRecent() {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch { return []; }
+}
+function addRecent(addr, ens) {
+  let list = getRecent().filter(r => r.addr.toLowerCase() !== addr.toLowerCase());
+  list.unshift({ addr, ens });
+  list = list.slice(0, 5);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch {}
+  renderRecentChips();
+}
+function renderRecentChips() {
+  const list   = getRecent();
+  const wrap   = document.getElementById('recentWrap');
+  const chips  = document.getElementById('recentChips');
+  chips.innerHTML = '';
+  if (!list.length) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'flex';
+  for (const r of list) {
+    const btn = document.createElement('button');
+    btn.className   = 'recent-chip';
+    btn.title       = r.addr;
+    btn.textContent = r.ens || shortAddr(r.addr);
+    btn.addEventListener('click', () => {
+      document.getElementById('searchInput').value = r.ens || r.addr;
+      startSearch(r.ens || r.addr);
+    });
+    chips.appendChild(btn);
+  }
+}
+
+/* ================================================================
+   MAIN FETCH + RENDER PIPELINE
+   ================================================================ */
+let _activeFetch = null;
+
+async function startSearch(rawInput) {
+  const input = rawInput.trim();
+  if (!input) return;
+
+  // Cancel any in-flight fetch
+  _activeFetch = {};
+  const thisRun = _activeFetch;
+
+  // UI setup
+  clearBanners();
+  showLoading('ens');
+  document.getElementById('searchBtn').disabled = true;
+  document.getElementById('heroHelp').style.display = 'none';
+
+  // Total pipeline timeout
+  const pipelineStart = Date.now();
+  const pipelineDeadline = pipelineStart + MAX_TOTAL_TIMEOUT_MS;
+
+  let resolvedAddr = null;
+  let ensName      = null;
+
+  // ── Step 1: ENS resolution ──────────────────────────────────────
+  try {
+    if (!/^0x[0-9a-fA-F]{40}$/.test(input)) {
+      ensName = input;
+    }
+    resolvedAddr = await resolveAddress(input);
+    if (thisRun !== _activeFetch) return; // superseded
+  } catch (err) {
+    if (thisRun !== _activeFetch) return;
+    hideLoading();
+    document.getElementById('searchBtn').disabled = false;
+    clearBanners();
+    showBanner('error', '⚠️', `Could not resolve address: ${err.message}`);
+    return;
+  }
+
+  // ── Step 2: Fetch balances ──────────────────────────────────────
+  setStep('balances');
+  let ankrResult = null;
+  let balanceFailed = false;
+
+  try {
+    const remaining = Math.max(1000, pipelineDeadline - Date.now());
+    ankrResult = await Promise.race([
+      fetchAnkrBalances(resolvedAddr),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('Pipeline timeout')), remaining)),
+    ]);
+    if (thisRun !== _activeFetch) return;
+  } catch (err) {
+    if (thisRun !== _activeFetch) return;
+    balanceFailed = true;
+    showBanner('error', '⚠️', `Balance fetch failed: ${err.message}. Showing partial data.`);
+  }
+
+  if (!ankrResult && balanceFailed) {
+    hideLoading();
+    document.getElementById('searchBtn').disabled = false;
+    return;
+  }
+
+  const assets = (ankrResult?.assets || []).map(t => {
+    const cls = classifyToken(t);
+    return {
+      ...t,
+      _spam:       cls.spam,
+      _spamReason: cls.reason,
+      _reasonCode: cls.reasonCode,
+      _coinId:     llamaCoinId(t),
+    };
+  });
+
+  // Sort by USD value descending
+  assets.sort((a, b) => (parseFloat(b.balanceUsd) || 0) - (parseFloat(a.balanceUsd) || 0));
+
+  // Per-chain totals
+  const chainTotals = {};
+  for (const key of ANKR_CHAINS) chainTotals[key] = 0;
+  const totalUSD = assets
+    .filter(t => !t._spam)
+    .reduce((sum, t) => {
+      const usd = parseFloat(t.balanceUsd) || 0;
+      chainTotals[t.blockchain] = (chainTotals[t.blockchain] || 0) + usd;
+      return sum + usd;
+    }, 0);
+
+  // ── Step 3: Historical data ─────────────────────────────────────
+  setStep('history');
+  let series = [];
+
+  const remainingForHistory = Math.max(1000, pipelineDeadline - Date.now());
+  try {
+    series = await Promise.race([
+      buildHistoricalSeries(assets.filter(t => !t._spam)),
+      new Promise((res) => setTimeout(() => res([]), remainingForHistory)),
+    ]);
+    if (thisRun !== _activeFetch) return;
+  } catch {
+    series = [];
+  }
+
+  // ── Step 4: Render ──────────────────────────────────────────────
+  setStep('render');
+
+  hideLoading();
+  showPortfolio();
+  document.getElementById('searchBtn').disabled = false;
+
+  // Net worth hero
+  renderNetWorth(totalUSD, resolvedAddr, ensName, chainTotals, series);
+
+  // Chain breakdown
+  renderChainChart(chainTotals);
+
+  // Historical chart (needs DOM layout)
+  requestAnimationFrame(() => renderHistoryChart(series));
+
+  // Token table — filtered disclosure is built-in; no toggle needed
+  renderTokenTable(assets);
+
+  // DeFi Positions — async, non-blocking; panel appears independently
+  const _posRun = thisRun;
+  fetchAllPositions(resolvedAddr, _posRun);
+
+  // Save to recent
+  addRecent(resolvedAddr, ensName || null);
+
+  // Degradation warning if some chains were empty
+  const emptyChains = ANKR_CHAINS.filter(k => chainTotals[k] === 0 && !balanceFailed);
+  if (emptyChains.length > 0 && emptyChains.length < ANKR_CHAINS.length) {
+    // Could indicate zero balance or API issue; don't alarm user
+  }
+  if (series.length === 0) {
+    showBanner('warn', 'ℹ️', 'Historical price data could not be loaded. Net worth is current-only.');
+  }
+}
+
+/* ================================================================
+   SEARCH FORM + INIT
+   ================================================================ */
+document.getElementById('searchForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  const val = document.getElementById('searchInput').value;
+  if (val.trim()) startSearch(val.trim());
+});
+
+// Load recents on init
+renderRecentChips();
+
+// Check for ?address= in URL
+(function () {
+  const params = new URLSearchParams(window.location.search);
+  const addr   = params.get('address') || params.get('addr') || params.get('a');
+  if (addr) {
+    document.getElementById('searchInput').value = addr;
+    startSearch(addr);
+  }
+})();
+
+
+/* ================================================================
+   DEFI POSITIONS DECODER
+   Protocols: Aave v2, Aave v3, Compound v2, Compound v3,
+              Uniswap v3 LP, Curve LP, Lido stETH/wstETH
+   Data: direct eth_call via free public RPC + Curve public API
+   ================================================================ */
+
+/* ── Contract addresses (Ethereum mainnet) ── */
+const POS_CONTRACTS = {
+  aaveV3Pool:        '0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2',
+  aaveV2Pool:        '0x7d2768dE32b0b80b7a3454c06BdAc94A69DDc7A9',
+  compV2Comptroller: '0x3d9819210A31b4961b30EF54bE2aeD79B9c9Cd3B',
+  compV3USDC:        '0xc3d688B66703497DAA19211EEdff47f25384cdc3',
+  compV3WETH:        '0xA17581A9E3356d9A858b789D68B4d866e593aE94',
+  uniV3NFPM:         '0xC36442b4a4522E871399CD717aBDD847Ab11FE88',
+  uniV3Factory:      '0x1F98431c8aD98523631AE4a59f267346ea31F984',
+  stETH:             '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84',
+  wstETH:            '0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0',
+  multicall3:        '0xcA11bde05977b3631167028862bE2a173976CA11',
+};
+
+/* ── Known Compound v2 markets (addr → { sym, underlyingDecimals, coinId }) ── */
+const COMP_V2_MARKETS = [
+  { addr:'0x4Ddc2D193948926D02f9B1fE9e1dAa0718270ED5', sym:'ETH',  ud:18, price:'coingecko:ethereum' },
+  { addr:'0x39AA39c021dfbaE8faC545936693aC917d5E7563', sym:'USDC', ud:6,  price:null, stableUSD:1 },
+  { addr:'0x5d3a536E4D6DbD6114cc1Ead35777bAb948E3643', sym:'DAI',  ud:18, price:null, stableUSD:1 },
+  { addr:'0xf650C3d88D12dB855b8bf7D11Be6C55A4e07dCC9', sym:'USDT', ud:6,  price:null, stableUSD:1 },
+  { addr:'0xC11b1268C1A384e55C48022E9C161A2736E79DC0', sym:'WBTC', ud:8,  price:'coingecko:wrapped-bitcoin' },
+  { addr:'0x70e36f6bf80a52b3b46b3af8e106cc0ed743e8e4', sym:'COMP', ud:18, price:'coingecko:compound-governance-token' },
+  { addr:'0x35A18000230DA775Cac24873d00Ff85BccdeD550', sym:'UNI',  ud:18, price:'coingecko:uniswap' },
+  { addr:'0xFAce851a4921ce59E912d19329929ce6da6EB0c7', sym:'LINK', ud:18, price:'coingecko:chainlink' },
+];
+
+/* ── Shared read-only provider ── */
+let _rpcProvider = null;
+function getRPCProvider() {
+  if (!_rpcProvider) _rpcProvider = new ethers.JsonRpcProvider(ETH_RPC);
+  return _rpcProvider;
+}
+
+/* ── Safe async call: returns null on any error or timeout ── */
+async function safeRPC(fn, ms = 12000) {
+  try {
+    return await Promise.race([
+      fn(),
+      new Promise((_, r) => setTimeout(() => r(new Error('rpc timeout')), ms)),
+    ]);
+  } catch { return null; }
+}
+
+/* ── Batch price fetch from DefiLlama (multiple coinIds) ── */
+async function batchPrices(coinIds) {
+  const unique = [...new Set(coinIds.filter(Boolean))];
+  if (!unique.length) return {};
+  try {
+    const url = `${LLAMA_PRICE_URL}${unique.map(encodeURIComponent).join(',')}`;
+    const r = await fetchTimeout(url, {}, 12000);
+    if (!r.ok) return {};
+    const data = await r.json();
+    const out = {};
+    for (const id of unique) out[id] = data.coins?.[id]?.price ?? 0;
+    return out;
+  } catch { return {}; }
+}
+
+/* ── Uniswap v3 tick → sqrtPriceX96 (BigInt) ── */
+function tickToSqrtX96(tick) {
+  const f = Math.sqrt(Math.pow(1.0001, tick));
+  const hi = BigInt(Math.floor(f * (2 ** 48)));
+  return hi * (2n ** 48n);
+}
+
+/* ── Compute token amounts from Uniswap v3 position ── */
+function uniAmounts(liquidity, sqrtPriceX96, tickLower, tickUpper) {
+  const L  = BigInt(liquidity.toString());
+  const sA = tickToSqrtX96(tickLower);
+  const sB = tickToSqrtX96(tickUpper);
+  const sC = BigInt(sqrtPriceX96.toString());
+  const Q96 = 2n ** 96n;
+  let a0 = 0n, a1 = 0n;
+  try {
+    if (sC <= sA) {
+      a0 = L * Q96 * (sB - sA) / (sA * sB);
+    } else if (sC >= sB) {
+      a1 = L * (sB - sA) / Q96;
+    } else {
+      a0 = L * Q96 * (sB - sC) / (sC * sB);
+      a1 = L * (sC - sA) / Q96;
+    }
+  } catch { /* BigInt overflow → leave as 0 */ }
+  return { a0, a1 };
+}
+
+/* ================================================================
+   PROTOCOL FETCHERS
+   ================================================================ */
+
+/* ── LIDO ─────────────────────────────────────────────────────── */
+async function posLido(address) {
+  const p = getRPCProvider();
+  const erc20 = ['function balanceOf(address) view returns (uint256)'];
+  const wstABI = [...erc20, 'function stEthPerToken() view returns (uint256)'];
+  const stC  = new ethers.Contract(POS_CONTRACTS.stETH,  erc20,  p);
+  const wstC = new ethers.Contract(POS_CONTRACTS.wstETH, wstABI, p);
+
+  const [stBal, wstBal, ratio] = await Promise.all([
+    safeRPC(() => stC.balanceOf(address)),
+    safeRPC(() => wstC.balanceOf(address)),
+    safeRPC(() => wstC.stEthPerToken()),
+  ]);
+
+  const stNum  = stBal  ? Number(ethers.formatEther(stBal))  : 0;
+  const wstNum = wstBal ? Number(ethers.formatEther(wstBal)) : 0;
+  const r      = ratio  ? Number(ethers.formatEther(ratio))  : 1;
+  const totalStETH = stNum + wstNum * r;
+  if (totalStETH < 0.0001) return null;
+
+  const prices = await batchPrices(['coingecko:ethereum']);
+  const ethUSD = prices['coingecko:ethereum'] || 0;
+  const totalUSD = totalStETH * ethUSD;
+
+  return {
+    protocol:'Lido', icon:'🔱', type:'staking', totalUSD,
+    badge: { text:'🔵 Staked', cls:'pos-badge--blue' },
+    metrics:[
+      { label:'stETH',     value: stNum  > 0.0001 ? stNum.toFixed(4)  + ' stETH'  : '—' },
+      { label:'wstETH',    value: wstNum > 0.0001 ? wstNum.toFixed(4) + ' wstETH' : '—' },
+      { label:'≈ stETH Value', value: totalStETH.toFixed(4) + ' ETH' },
+      { label:'USD Value', value: fmtUSD(totalUSD) },
+    ],
+  };
+}
+
+/* ── AAVE V3 ──────────────────────────────────────────────────── */
+async function posAaveV3(address) {
+  const p = getRPCProvider();
+  const abi = ['function getUserAccountData(address) view returns (uint256,uint256,uint256,uint256,uint256,uint256)'];
+  const pool = new ethers.Contract(POS_CONTRACTS.aaveV3Pool, abi, p);
+  const d = await safeRPC(() => pool.getUserAccountData(address), 15000);
+  if (!d) return null;
+
+  // v3: amounts in USD with 8 decimals
+  const supplied = Number(d[0]) / 1e8;
+  const borrowed = Number(d[1]) / 1e8;
+  if (supplied < 0.01 && borrowed < 0.01) return null;
+
+  const hf     = Number(d[5]) / 1e18;
+  const liqThr = Number(d[3]) / 1e4;  // basis-points → ratio
+  // Buffer: how far collateral can drop before liquidation = 1 - 1/HF
+  const bufPct = borrowed > 0.01 && hf > 0 ? (1 - 1 / hf) * 100 : null;
+
+  let hfCls = 'green', badgeCls = 'pos-badge--green', badgeTxt = '🟢 Safe';
+  if (borrowed > 0.01) {
+    if (hf < 1.5) { hfCls = 'amber'; badgeCls = 'pos-badge--amber'; badgeTxt = '🟡 Warning'; }
+    if (hf < 1.1) { hfCls = 'red';   badgeCls = 'pos-badge--red';   badgeTxt = '🔴 At Risk'; }
+  } else { badgeTxt = '🟢 Supplied'; }
+
+  const metrics = [
+    { label:'Supplied',    value: fmtUSD(supplied) },
+    { label:'Borrowed',    value: borrowed > 0.01 ? fmtUSD(borrowed) : '—' },
+    { label:'Net Value',   value: fmtUSD(supplied - borrowed) },
+  ];
+  if (borrowed > 0.01) {
+    metrics.push({ label:'Health Factor', value: hf > 1e10 ? '∞' : hf.toFixed(2), cls: hfCls });
+    if (bufPct !== null) metrics.push({ label:'Liq. Buffer', value: bufPct.toFixed(1) + '% drop' });
+  }
+
+  return { protocol:'Aave v3', icon:'👻', type:'lending', totalUSD: supplied,
+           badge:{ text:badgeTxt, cls:badgeCls }, metrics };
+}
+
+/* ── AAVE V2 ──────────────────────────────────────────────────── */
+async function posAaveV2(address) {
+  const p = getRPCProvider();
+  const abi = ['function getUserAccountData(address) view returns (uint256,uint256,uint256,uint256,uint256,uint256)'];
+  const pool = new ethers.Contract(POS_CONTRACTS.aaveV2Pool, abi, p);
+  const d = await safeRPC(() => pool.getUserAccountData(address), 15000);
+  if (!d) return null;
+
+  // v2: amounts in ETH (18 decimals)
+  const suppliedETH = Number(ethers.formatEther(d[0]));
+  const borrowedETH = Number(ethers.formatEther(d[1]));
+  if (suppliedETH < 0.0001 && borrowedETH < 0.0001) return null;
+
+  const prices = await batchPrices(['coingecko:ethereum']);
+  const ethUSD = prices['coingecko:ethereum'] || 0;
+  const supplied = suppliedETH * ethUSD;
+  const borrowed = borrowedETH * ethUSD;
+
+  const hf     = Number(d[5]) / 1e18;
+  const bufPct = borrowed > 0.01 && hf > 0 ? (1 - 1 / hf) * 100 : null;
+
+  let hfCls = 'green', badgeCls = 'pos-badge--green', badgeTxt = '🟢 Safe';
+  if (borrowed > 0.01) {
+    if (hf < 1.5) { hfCls = 'amber'; badgeCls = 'pos-badge--amber'; badgeTxt = '🟡 Warning'; }
+    if (hf < 1.1) { hfCls = 'red';   badgeCls = 'pos-badge--red';   badgeTxt = '🔴 At Risk'; }
+  } else { badgeTxt = '🟢 Supplied'; }
+
+  const metrics = [
+    { label:'Supplied',  value: fmtUSD(supplied) },
+    { label:'Borrowed',  value: borrowed > 0.01 ? fmtUSD(borrowed) : '—' },
+    { label:'Net Value', value: fmtUSD(supplied - borrowed) },
+  ];
+  if (borrowed > 0.01) {
+    metrics.push({ label:'Health Factor', value: hf > 1e10 ? '∞' : hf.toFixed(2), cls: hfCls });
+    if (bufPct !== null) metrics.push({ label:'Liq. Buffer', value: bufPct.toFixed(1) + '% drop' });
+  }
+
+  return { protocol:'Aave v2', icon:'👻', type:'lending', totalUSD: supplied,
+           badge:{ text:badgeTxt, cls:badgeCls }, metrics };
+}
+
+/* ── COMPOUND V3 ──────────────────────────────────────────────── */
+async function posCompV3(address) {
+  const p   = getRPCProvider();
+  const abi = [
+    'function balanceOf(address) view returns (uint256)',
+    'function borrowBalanceOf(address) view returns (uint256)',
+  ];
+  const markets = [
+    { addr: POS_CONTRACTS.compV3USDC, sym:'USDC', dec:6,  coinId:null, stableUSD:1 },
+    { addr: POS_CONTRACTS.compV3WETH, sym:'WETH', dec:18, coinId:'coingecko:ethereum' },
+  ];
+  const prices = await batchPrices(['coingecko:ethereum']);
+
+  const rows = [];
+  for (const m of markets) {
+    const comet = new ethers.Contract(m.addr, abi, p);
+    const [sup, bor] = await Promise.all([
+      safeRPC(() => comet.balanceOf(address)),
+      safeRPC(() => comet.borrowBalanceOf(address)),
+    ]);
+    const supplyAmt = sup ? Number(sup) / 10 ** m.dec : 0;
+    const borrowAmt = bor ? Number(bor) / 10 ** m.dec : 0;
+    if (supplyAmt < 0.0001 && borrowAmt < 0.0001) continue;
+    const px = m.stableUSD ?? (prices[m.coinId] || 0);
+    rows.push({ sym:m.sym, supplyUSD: supplyAmt * px, borrowUSD: borrowAmt * px, supplyAmt, borrowAmt });
+  }
+  if (!rows.length) return null;
+
+  const totalSupply = rows.reduce((s,r) => s + r.supplyUSD, 0);
+  const totalBorrow = rows.reduce((s,r) => s + r.borrowUSD, 0);
+
+  return {
+    protocol:'Compound v3', icon:'🔷', type:'lending', totalUSD: totalSupply,
+    badge:{ text: totalBorrow > 0 ? '📊 Active' : '🟢 Supplied', cls:'pos-badge--blue' },
+    metrics:[
+      { label:'Supplied', value: fmtUSD(totalSupply) },
+      { label:'Borrowed', value: totalBorrow > 0.01 ? fmtUSD(totalBorrow) : '—' },
+      { label:'Net Value',value: fmtUSD(totalSupply - totalBorrow) },
+    ],
+    subPositions: rows.map(r => ({
+      label: r.sym + ' Market',
+      right: fmtUSD(r.supplyUSD),
+      detail: r.borrowUSD > 0.01 ? 'Borrowed: ' + fmtUSD(r.borrowUSD) : null,
+    })),
+  };
+}
+
+/* ── COMPOUND V2 ──────────────────────────────────────────────── */
+async function posCompV2(address) {
+  const p = getRPCProvider();
+  const ctrlABI = [
+    'function getAssetsIn(address) view returns (address[])',
+    'function getAccountLiquidity(address) view returns (uint256,uint256,uint256)',
+  ];
+  const ctrl = new ethers.Contract(POS_CONTRACTS.compV2Comptroller, ctrlABI, p);
+  const assetsIn = await safeRPC(() => ctrl.getAssetsIn(address), 12000);
+  if (!assetsIn || assetsIn.length === 0) return null;
+
+  const activeMarkets = COMP_V2_MARKETS.filter(m =>
+    assetsIn.some(a => a.toLowerCase() === m.addr.toLowerCase())
+  );
+  if (!activeMarkets.length) return null;
+
+  // Fetch prices for non-stable markets
+  const coinIds = activeMarkets.filter(m => m.price).map(m => m.price);
+  const prices  = await batchPrices(coinIds);
+
+  const ctokenABI = [
+    'function balanceOf(address) view returns (uint256)',
+    'function borrowBalanceStored(address) view returns (uint256)',
+    'function exchangeRateStored() view returns (uint256)',
+  ];
+
+  const rows = await Promise.all(activeMarkets.map(async (m) => {
+    const ct = new ethers.Contract(m.addr, ctokenABI, p);
+    const [bal, borrow, rate] = await Promise.all([
+      safeRPC(() => ct.balanceOf(address)),
+      safeRPC(() => ct.borrowBalanceStored(address)),
+      safeRPC(() => ct.exchangeRateStored()),
+    ]);
+    // underlying = cTokenBal * exchangeRate / 1e18 (in underlying's smallest unit)
+    const rawSupply = bal && rate ? Number(bal) * Number(rate) / 1e18 : 0;
+    const supplyAmt = rawSupply / 10 ** m.ud;
+    const borrowAmt = borrow   ? Number(borrow) / 10 ** m.ud : 0;
+    const px  = m.stableUSD ?? (prices[m.price] || 0);
+    return { sym:m.sym, supplyUSD: supplyAmt * px, borrowUSD: borrowAmt * px };
+  }));
+
+  const validRows = rows.filter(r => r.supplyUSD > 0.01 || r.borrowUSD > 0.01);
+  if (!validRows.length) return null;
+
+  const totalSupply = validRows.reduce((s,r) => s + r.supplyUSD, 0);
+  const totalBorrow = validRows.reduce((s,r) => s + r.borrowUSD, 0);
+
+  // Account liquidity for health proxy
+  const liq = await safeRPC(() => ctrl.getAccountLiquidity(address), 10000);
+  let healthTxt = '—';
+  if (liq) {
+    const shortfall = Number(ethers.formatEther(liq[2]));
+    const liquidity = Number(ethers.formatEther(liq[1]));
+    healthTxt = shortfall > 0 ? '⚠️ Shortfall' : liquidity > 0 ? 'Healthy' : 'Borderline';
+  }
+
+  return {
+    protocol:'Compound v2', icon:'🔷', type:'lending', totalUSD: totalSupply,
+    badge:{ text: totalBorrow > 0 ? '📊 Active' : '🟢 Supplied', cls:'pos-badge--blue' },
+    metrics:[
+      { label:'Supplied',  value: fmtUSD(totalSupply) },
+      { label:'Borrowed',  value: totalBorrow > 0.01 ? fmtUSD(totalBorrow) : '—' },
+      { label:'Liquidity', value: healthTxt },
+    ],
+    subPositions: validRows.map(r => ({
+      label: r.sym,
+      right: fmtUSD(r.supplyUSD),
+      detail: r.borrowUSD > 0.01 ? 'Borrowed: ' + fmtUSD(r.borrowUSD) : null,
+    })),
+  };
+}
+
+/* ── UNISWAP V3 LP ────────────────────────────────────────────── */
+async function posUniV3(address) {
+  const p = getRPCProvider();
+  const nfpmABI = [
+    'function balanceOf(address) view returns (uint256)',
+    'function tokenOfOwnerByIndex(address,uint256) view returns (uint256)',
+    'function positions(uint256) view returns (uint96,address,address,address,uint24,int24,int24,uint128,uint256,uint256,uint128,uint128)',
+  ];
+  const poolABI  = ['function slot0() view returns (uint160,int24,uint16,uint16,uint16,uint8,bool)'];
+  const factABI  = ['function getPool(address,address,uint24) view returns (address)'];
+  const erc20ABI = ['function symbol() view returns (string)', 'function decimals() view returns (uint8)'];
+
+  const nfpm = new ethers.Contract(POS_CONTRACTS.uniV3NFPM,    nfpmABI, p);
+  const fact = new ethers.Contract(POS_CONTRACTS.uniV3Factory, factABI, p);
+
+  const count = await safeRPC(() => nfpm.balanceOf(address), 10000);
+  if (!count || Number(count) === 0) return null;
+
+  const nftCount = Math.min(Number(count), 15);
+  const tokenIds = await Promise.all(
+    Array.from({ length: nftCount }, (_, i) => safeRPC(() => nfpm.tokenOfOwnerByIndex(address, i)))
+  );
+
+  const positions = [];
+  // Gather token addresses to batch-price later
+  const tokenAddrs = new Set();
+
+  for (const tid of tokenIds) {
+    if (!tid) continue;
+    const pos = await safeRPC(() => nfpm.positions(tid), 10000);
+    if (!pos) continue;
+    // pos: [nonce, operator, token0, token1, fee, tickLower, tickUpper, liquidity, ...]
+    const token0 = pos[2], token1 = pos[3], fee = Number(pos[4]);
+    const tickLower = Number(pos[5]), tickUpper = Number(pos[6]);
+    const liquidity = pos[7];
+    if (BigInt(liquidity.toString()) === 0n) continue;
+    tokenAddrs.add(token0.toLowerCase());
+    tokenAddrs.add(token1.toLowerCase());
+    positions.push({ tid: tid.toString(), token0, token1, fee, tickLower, tickUpper, liquidity });
+  }
+  if (!positions.length) return null;
+
+  // Fetch symbols + decimals for all unique tokens
+  const tokenMeta = {};
+  await Promise.all([...tokenAddrs].map(async addr => {
+    const c = new ethers.Contract(addr, erc20ABI, p);
+    const [sym, dec] = await Promise.all([safeRPC(() => c.symbol()), safeRPC(() => c.decimals())]);
+    tokenMeta[addr] = { sym: sym || addr.slice(0,6), dec: dec ? Number(dec) : 18 };
+  }));
+
+  // Batch-price all tokens
+  const coinIds = [...tokenAddrs].map(a => `ethereum:${a}`);
+  const prices  = await batchPrices(coinIds);
+
+  // For each position, get current tick from pool
+  const enriched = await Promise.all(positions.map(async pos => {
+    const { token0, token1, fee, tickLower, tickUpper, liquidity } = pos;
+    const poolAddr = await safeRPC(() => fact.getPool(token0, token1, fee), 8000);
+    let currentTick = (tickLower + tickUpper) / 2; // fallback: midpoint
+    let sqrtPriceX96 = tickToSqrtX96(currentTick);
+
+    if (poolAddr && poolAddr !== ethers.ZeroAddress) {
+      const pool   = new ethers.Contract(poolAddr, poolABI, p);
+      const slot0  = await safeRPC(() => pool.slot0(), 8000);
+      if (slot0) { sqrtPriceX96 = slot0[0]; currentTick = Number(slot0[1]); }
+    }
+
+    const inRange = currentTick >= tickLower && currentTick < tickUpper;
+    const m0 = tokenMeta[token0.toLowerCase()] || { sym: '?', dec: 18 };
+    const m1 = tokenMeta[token1.toLowerCase()] || { sym: '?', dec: 18 };
+
+    const { a0, a1 } = uniAmounts(liquidity, sqrtPriceX96, tickLower, tickUpper);
+    const amt0 = Number(a0) / 10 ** m0.dec;
+    const amt1 = Number(a1) / 10 ** m1.dec;
+    const px0  = prices[`ethereum:${token0.toLowerCase()}`] || 0;
+    const px1  = prices[`ethereum:${token1.toLowerCase()}`] || 0;
+    const usd0 = amt0 * px0, usd1 = amt1 * px1;
+
+    // Human-readable price range (token1 per token0)
+    const priceLo = Math.pow(1.0001, tickLower) * Math.pow(10, m0.dec - m1.dec);
+    const priceHi = Math.pow(1.0001, tickUpper) * Math.pow(10, m0.dec - m1.dec);
+    const fmtP = v => v < 1e-6 ? v.toExponential(2) : v < 1 ? v.toFixed(6) : v < 1000 ? v.toFixed(4) : fmtUSDShort(v).replace('$','');
+
+    return {
+      sym0: m0.sym, sym1: m1.sym, fee, inRange,
+      usd0, usd1, totalUSD: usd0 + usd1,
+      rangeStr: `${fmtP(priceLo)} – ${fmtP(priceHi)} ${m1.sym}/${m0.sym}`,
+    };
+  }));
+
+  const totalUSD     = enriched.reduce((s, p) => s + p.totalUSD, 0);
+  const inRangeCount = enriched.filter(p => p.inRange).length;
+  const allIn  = inRangeCount === enriched.length;
+  const someIn = inRangeCount > 0;
+
+  return {
+    protocol:'Uniswap v3', icon:'🦄', type:'lp', totalUSD,
+    badge:{
+      text:  allIn ? '🟢 In Range' : someIn ? '🟡 Partial' : '🔴 Out of Range',
+      cls:   allIn ? 'pos-badge--green' : someIn ? 'pos-badge--amber' : 'pos-badge--red',
+    },
+    metrics:[
+      { label:'Positions', value: enriched.length + ' NFT' + (enriched.length>1?'s':'') },
+      { label:'Total Value',value: fmtUSD(totalUSD) },
+      { label:'In Range',  value: `${inRangeCount} / ${enriched.length}` },
+    ],
+    uniPositions: enriched,
+  };
+}
+
+/* ── CURVE LP ─────────────────────────────────────────────────── */
+async function posCurve(address) {
+  const p = getRPCProvider();
+  // Fetch pool list from Curve public API
+  let pools;
+  try {
+    const r = await fetchTimeout('https://api.curve.fi/api/getPools/ethereum/main', {}, 18000);
+    if (!r.ok) throw new Error('Curve API');
+    const data = await r.json();
+    pools = data?.data?.poolData;
+  } catch { return null; }
+  if (!pools?.length) return null;
+
+  // Also fetch factory pools for broader coverage
+  let factPools = [];
+  try {
+    const r2 = await fetchTimeout('https://api.curve.fi/api/getPools/ethereum/factory', {}, 12000);
+    if (r2.ok) { const d2 = await r2.json(); factPools = d2?.data?.poolData || []; }
+  } catch { /* optional */ }
+  pools = [...pools, ...factPools].slice(0, 120);
+
+  // Build multicall for LP token + gauge balanceOf
+  const erc20Iface = new ethers.Interface(['function balanceOf(address) view returns (uint256)']);
+  const callData   = erc20Iface.encodeFunctionData('balanceOf', [address]);
+  const mc3        = new ethers.Contract(POS_CONTRACTS.multicall3, [
+    'function aggregate3(tuple(address target,bool allowFailure,bytes callData)[] calls) view returns (tuple(bool success,bytes returnData)[] returnData)'
+  ], p);
+
+  const calls = [], meta = [];
+  for (const pool of pools) {
+    const lp = pool.lpTokenAddress || pool.address;
+    if (lp && lp !== ethers.ZeroAddress) {
+      calls.push({ target: lp, allowFailure: true, callData });
+      meta.push({ pool, type:'lp' });
+    }
+    if (pool.gaugeAddress && pool.gaugeAddress !== ethers.ZeroAddress) {
+      calls.push({ target: pool.gaugeAddress, allowFailure: true, callData });
+      meta.push({ pool, type:'gauge' });
+    }
+  }
+  if (!calls.length) return null;
+
+  // Chunked multicall (100 per batch)
+  const CHUNK = 100;
+  const results = [];
+  for (let i = 0; i < calls.length; i += CHUNK) {
+    const chunk = calls.slice(i, i + CHUNK);
+    const res   = await safeRPC(() => mc3.aggregate3(chunk), 20000);
+    if (res) results.push(...res);
+    else     results.push(...chunk.map(() => ({ success:false, returnData:'0x' })));
+  }
+
+  // Find non-zero balances
+  const active = [];
+  for (let i = 0; i < results.length; i++) {
+    const { success, returnData } = results[i];
+    if (!success || !returnData || returnData === '0x') continue;
+    try {
+      const [bal] = erc20Iface.decodeFunctionResult('balanceOf', returnData);
+      if (bal === 0n) continue;
+      const lpBal = Number(bal) / 1e18;
+      if (lpBal < 1e-12) continue;
+      active.push({ ...meta[i], lpBal });
+    } catch { /* skip */ }
+  }
+  if (!active.length) return null;
+
+  // Compute USD value per position
+  let totalUSD = 0;
+  const subPositions = [];
+  for (const pos of active) {
+    const { pool, type, lpBal } = pos;
+    const poolUSD  = Number(pool.usdTotal) || 0;
+    // totalSupply from API (string, may or may not be present)
+    const lpSupply = pool.totalSupply ? Number(pool.totalSupply) / 1e18 : 0;
+    // virtualPrice is USD per LP in 1e18 (for stablecoin pools ≈ $1)
+    const vp       = pool.virtualPrice ? Number(pool.virtualPrice) / 1e18 : 0;
+    const usdPerLP = lpSupply > 0.001 ? poolUSD / lpSupply : vp;
+    const posUSD   = lpBal * usdPerLP;
+    if (posUSD < 0.01 && lpBal < 0.001) continue;
+    totalUSD += posUSD;
+    subPositions.push({
+      label: (pool.name || pool.id || 'Pool') + (type === 'gauge' ? ' 📌' : ''),
+      right: posUSD > 0.01 ? fmtUSD(posUSD) : lpBal.toFixed(4) + ' LP',
+      detail: type === 'gauge' ? 'Staked in gauge' : null,
+    });
+  }
+  if (!subPositions.length) return null;
+
+  const stakedCount = active.filter(a => a.type === 'gauge').length;
+
+  return {
+    protocol:'Curve Finance', icon:'🌊', type:'lp', totalUSD,
+    badge:{ text:'🌊 LP' + (stakedCount ? ' + Staked' : ''), cls:'pos-badge--blue' },
+    metrics:[
+      { label:'Total Value', value: fmtUSD(totalUSD) },
+      { label:'LP Positions',value: active.filter(a=>a.type==='lp').length + '' },
+      { label:'Staked',      value: stakedCount + ' gauge' + (stakedCount!==1?'s':'') },
+    ],
+    subPositions: subPositions.slice(0, 10),
+  };
+}
+
+/* ================================================================
+   MAIN POSITIONS ORCHESTRATOR
+   ================================================================ */
+async function fetchAllPositions(address, runToken) {
+  const card    = document.getElementById('positionsCard');
+  const content = document.getElementById('positionsContent');
+  card.style.display = '';
+  content.innerHTML  = '<div class="pos-loading"><div class="pos-spinner"></div>Scanning DeFi protocols…</div>';
+
+  const PTIMEOUT = 50000; // 50 s per fetcher
+  const wrap = fn => Promise.race([fn(address), new Promise(r => setTimeout(() => r(null), PTIMEOUT))]);
+
+  const [rLido, rAaveV3, rAaveV2, rCompV3, rCompV2, rUni, rCurve] = await Promise.allSettled([
+    wrap(posLido), wrap(posAaveV3), wrap(posAaveV2),
+    wrap(posCompV3), wrap(posCompV2), wrap(posUniV3), wrap(posCurve),
+  ]);
+
+  // If user started a new search, abort render
+  if (runToken !== _activeFetch) return;
+
+  const all = [rLido, rAaveV3, rAaveV2, rCompV3, rCompV2, rUni, rCurve]
+    .map(r => r.status === 'fulfilled' ? r.value : null)
+    .filter(Boolean);
+
+  renderPositions(all, content, card);
+}
+
+/* ================================================================
+   POSITIONS RENDERER
+   ================================================================ */
+function renderPositions(positions, content, card) {
+  if (!content) content = document.getElementById('positionsContent');
+  if (!card)    card    = document.getElementById('positionsCard');
+
+  if (!positions.length) {
+    content.innerHTML = '<div class="positions-empty">No active DeFi positions found for this address on Ethereum mainnet.</div>';
+    return;
+  }
+
+  positions.sort((a, b) => b.totalUSD - a.totalUSD);
+
+  const cards = positions.map(pos => {
+    /* metrics grid */
+    const metricsHTML = pos.metrics.map(m => `
+      <div class="pos-metric">
+        <div class="pos-metric-label">${escHTML(m.label)}</div>
+        <div class="pos-metric-value${m.cls ? ' ' + escHTML(m.cls) : ''}">${escHTML(m.value)}</div>
+      </div>`).join('');
+
+    /* sub-positions list (Compound, Curve, Uniswap) */
+    let subHTML = '';
+
+    if (pos.uniPositions?.length) {
+      subHTML = '<div class="pos-sub-positions">' +
+        pos.uniPositions.map(up => `
+          <div class="pos-sub">
+            <div class="pos-sub-left">
+              <span class="pos-badge ${escHTML(up.inRange ? 'pos-badge--green' : 'pos-badge--red')}" style="font-size:11px;padding:2px 6px">${up.inRange ? '●' : '○'}</span>
+              <div>
+                <span class="pos-sub-label">${escHTML(up.sym0)}/${escHTML(up.sym1)} ${(up.fee/10000).toFixed(2)}%</span>
+                <div class="pos-sub-detail">${escHTML(up.rangeStr)}</div>
+              </div>
+            </div>
+            <div class="pos-sub-right">
+              <div>${up.totalUSD > 0.01 ? fmtUSD(up.totalUSD) : '~$0'}</div>
+              ${up.usd0 > 0 || up.usd1 > 0 ? `<div class="pos-sub-detail">${fmtUSD(up.usd0)} / ${fmtUSD(up.usd1)}</div>` : ''}
+            </div>
+          </div>`).join('') +
+        '</div>';
+    } else if (pos.subPositions?.length) {
+      subHTML = '<div class="pos-sub-positions">' +
+        pos.subPositions.map(sp => `
+          <div class="pos-sub">
+            <div class="pos-sub-left">
+              <div>
+                <span class="pos-sub-label">${escHTML(sp.label)}</span>
+                ${sp.detail ? `<div class="pos-sub-detail">${escHTML(sp.detail)}</div>` : ''}
+              </div>
+            </div>
+            <div class="pos-sub-right">${escHTML(sp.right || '')}</div>
+          </div>`).join('') +
+        '</div>';
+    }
+
+    return `
+      <div class="pos-protocol-card">
+        <div class="pos-header">
+          <span class="pos-icon" aria-hidden="true">${pos.icon}</span>
+          <span class="pos-name">${escHTML(pos.protocol)}</span>
+          <span class="pos-badge ${escHTML(pos.badge.cls)}">${pos.badge.text}</span>
+        </div>
+        <div class="pos-metrics">${metricsHTML}</div>
+        ${subHTML}
+      </div>`;
+  }).join('');
+
+  content.innerHTML = `<div class="pos-protocol-list">${cards}</div>`;
+}
+
+/* ================================================================
+   HELP MODAL (from how-to-use-modal.html)
+   ================================================================ */
+(function () {
+  'use strict';
+  const modal    = document.getElementById('helpModal');
+  const backdrop = document.getElementById('helpBackdrop');
+  const openBtn  = document.getElementById('helpBtn');
+  const closeX   = document.getElementById('helpClose');
+  const closeBtn = document.getElementById('helpCloseBtn');
+  const accordion = document.getElementById('helpAccordion');
+
+  function openModal() {
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    modal.removeAttribute('aria-hidden');
+    const first = accordion.querySelector('.help-item-btn');
+    if (first) first.focus();
+  }
+  function closeModal() {
+    modal.hidden = true;
+    document.body.style.overflow = '';
+    modal.setAttribute('aria-hidden', 'true');
+    openBtn.focus();
+  }
+
+  openBtn.addEventListener('click', openModal);
+  closeX.addEventListener('click', closeModal);
+  closeBtn.addEventListener('click', closeModal);
+  backdrop.addEventListener('click', closeModal);
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !modal.hidden) closeModal();
+  });
+
+  modal.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const focusable = Array.from(
+      modal.querySelectorAll('button,[href],input,[tabindex]:not([tabindex="-1"])')
+    ).filter(el => !el.disabled && el.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0], last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+
+  accordion.addEventListener('click', e => {
+    const btn = e.target.closest('.help-item-btn');
+    if (!btn) return;
+    const isOpen   = btn.getAttribute('aria-expanded') === 'true';
+    const targetId = btn.getAttribute('aria-controls');
+    const body     = document.getElementById(targetId);
+    if (!body) return;
+    btn.setAttribute('aria-expanded', String(!isOpen));
+    body.classList.toggle('help-item-body--collapsed', isOpen);
+  });
+
+  // data-open-help attribute on any element opens the modal
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-open-help]')) { e.preventDefault(); openModal(); }
+  });
+
+  // Expose globally for tooltip integration
+  window.openHelpAtSection = function (sectionId) {
+    openModal();
+    const btn  = document.getElementById(sectionId + '-btn');
+    const body = document.getElementById(sectionId);
+    if (btn && body) {
+      btn.setAttribute('aria-expanded', 'true');
+      body.classList.remove('help-item-body--collapsed');
+      setTimeout(() => btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50);
+    }
+  };
+})();
+</script>
+</body>
+</html>

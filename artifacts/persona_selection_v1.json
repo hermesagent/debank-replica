@@ -1,0 +1,15 @@
+{
+  "artifact_type": "persona_selection",
+  "version": "1.0",
+  "selected_personas": [
+    "domain_researcher",
+    "ux_designer",
+    "data_modeler"
+  ],
+  "rationale": {
+    "domain_researcher": "Brief is deeply embedded in the DeFi ecosystem \u2014 specific protocols (Aave, Compound, Uniswap v3, Curve), multi-chain EVM context, ENS resolution, and a precise set of free-tier APIs (DefiLlama, Alchemy, Etherscan) that require domain knowledge to evaluate and integrate correctly.",
+    "ux_designer": "Primary target user is an active DeFi participant (not a developer), the brief explicitly demands mobile-first design, human-readable transaction decoding, and a single 'killer view' \u2014 all classic UX design challenges requiring user flow and visual hierarchy work.",
+    "data_modeler": "The core value proposition depends on aggregating heterogeneous data across 6+ EVM chains, decoding multiple DeFi position types (LP ranges, lending, vesting, staked assets), computing strategy-level P&L, and rendering historical balance charts \u2014 requiring careful data modelling before a single line of UI code is written."
+  },
+  "coordinator_notes": "This is a sophisticated single-page DeFi portfolio tool targeting power users who already know DeBank. The build risk is almost entirely in data layer complexity and API rate limits \u2014 not in UI novelty. The architect and developer should treat the data_modeler output as the critical path: get the multi-chain aggregation schema and position-decoding abstractions right first, then layer the UI on top. The domain_researcher should validate which free-tier APIs can realistically support each feature at launch (e.g., DefiLlama for protocol TVL/prices, Etherscan for approvals and tx history, Alchemy for on-chain reads). The ux_designer should focus on the single differentiator view \u2014 recommend 'Risk Surface Visualization' as the lead feature given it is most defensible and visually distinctive. Scope v0 ruthlessly: one chain (Ethereum mainnet), one killer view, read-only ENS/address input, real data."
+}

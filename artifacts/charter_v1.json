@@ -1,0 +1,111 @@
+{
+  "artifact_type": "charter",
+  "version": "1.0",
+  "title": "DeFi Portfolio Intelligence Hub \u2014 DeBank Replica with Risk Surface Visualization",
+  "vision": "Deliver a lightning-fast, mobile-first, single-page DeFi portfolio tool that replicates DeBank's core read-only wallet intelligence and surpasses it with a unified Risk Surface Visualization \u2014 giving active DeFi users an instant, actionable view of liquidation distances, protocol concentration, oracle dependencies, and counterparty exposure across all their multi-chain positions, in a zero-auth, zero-backend static web app any developer can ship in two weeks.",
+  "objectives": [
+    "Implement read-only EVM wallet connection accepting any address or ENS name with no signature or private key required",
+    "Aggregate and display a unified multi-chain net worth across Ethereum, Arbitrum, Base, Optimism, Polygon, and BNB Chain with a single USD total and historical balance chart",
+    "Decode deep DeFi positions including lending (Aave, Compound), LP ranges (Uniswap v3, Curve), staked/locked assets, and vesting schedules with accurate USD valuations",
+    "Build a wallet-watching feed displaying a real-time, human-readable transaction stream for any followed address",
+    "Provide a token approval scanner surfacing stale and unlimited approvals with one-click revoke links and risk flags",
+    "Filter scam and spam airdrop tokens from the portfolio view automatically",
+    "Implement the lead differentiator: a Risk Surface Visualization panel showing liquidation distances, protocol concentration risk, oracle dependencies, and counterparty exposure in a single glance",
+    "Deliver the entire tool as a self-contained static HTML/CSS/JS file requiring no external database, authentication, or backend, served at a path URL",
+    "Include clear in-page usage instructions accessible to non-technical DeFi users",
+    "Scope and execute v0 such that a single developer can ship a functional product within two weeks"
+  ],
+  "stakeholders": [
+    {
+      "role": "Product Manager",
+      "responsibilities": [
+        "Own the project charter and product specification",
+        "Prioritize feature scope for the two-week v0 sprint",
+        "Define and validate success criteria with target users",
+        "Make final calls on differentiator selection and UX trade-offs"
+      ]
+    },
+    {
+      "role": "Lead Developer (Solo)",
+      "responsibilities": [
+        "Architect and implement the single-file static web application",
+        "Integrate all third-party APIs (Alchemy, DefiLlama, Etherscan, ENS resolution)",
+        "Build the DeFi position decoder and risk surface visualization",
+        "Implement spam/scam token filtering heuristics",
+        "Ensure mobile-first, fast-loading performance",
+        "Write in-page usage instructions"
+      ]
+    },
+    {
+      "role": "Target User \u2014 Active DeFi Participant",
+      "responsibilities": [
+        "Provide feedback on portfolio accuracy and usability during testing",
+        "Validate that the Risk Surface Visualization surfaces actionable risk insights",
+        "Confirm human-readable transaction decoding is accurate and comprehensible"
+      ]
+    },
+    {
+      "role": "Data Providers (External)",
+      "responsibilities": [
+        "Alchemy: multi-chain token balance and transaction data via free-tier RPC",
+        "DefiLlama: protocol TVL, token prices, and DeFi position metadata",
+        "Etherscan (and chain equivalents): approval data, transaction history, ENS resolution",
+        "Public RPCs: fallback on-chain reads for position decoding"
+      ]
+    }
+  ],
+  "success_criteria": [
+    "Any valid EVM address or ENS name resolves and loads a populated portfolio view within 5 seconds on a mobile connection",
+    "Net worth total and per-chain breakdown match DeBank's displayed values within a 2% margin for a set of 5 benchmark wallets",
+    "At least 5 DeFi protocols are decoded beyond raw token balances (e.g., Aave lending, Uniswap v3 LP, Curve, Compound, Lido)",
+    "The Risk Surface Visualization panel renders liquidation distance, top-3 protocol concentrations, and at least one oracle/counterparty risk flag for wallets with active lending positions",
+    "The wallet-watching feed displays the last 10 transactions in human-readable form with accurate action descriptions",
+    "Token approval scanner correctly identifies and flags at least unlimited and approvals older than 90 days, with working revoke deep-links",
+    "Spam token filter removes known airdrop junk tokens without hiding legitimate low-cap assets",
+    "The delivered artifact is a single self-contained HTML file that opens correctly when served at any static path URL with no build step required",
+    "In-page usage instructions allow a new user to understand and use all core features without external documentation",
+    "Total external API cost remains within the free-tier limits of all chosen data providers throughout the v0 sprint"
+  ],
+  "constraints": [
+    "Maximum project budget: $0.50 USD (free-tier APIs only; no paid infrastructure)",
+    "Hard deadline: v0 must be shippable by a single developer within 14 calendar days",
+    "No external database, server-side code, or authentication system permitted",
+    "Entire application must be delivered as a single self-contained static HTML/CSS/JS file",
+    "Must function correctly when served at a sub-path URL (not only root)",
+    "No wallet signatures or private key inputs may be requested at any point",
+    "All third-party API calls must use publicly documented free-tier endpoints; no scraped or undocumented APIs",
+    "Mobile-first: the primary viewport target is 375px wide; desktop is an enhancement",
+    "No Node.js build pipeline required to open or deploy the file",
+    "Timeout for any single data-fetch operation must not exceed 300 seconds; graceful degradation required on API failure"
+  ],
+  "assumptions": [
+    {
+      "assumption": "Free-tier rate limits on Alchemy, DefiLlama, and Etherscan are sufficient for a single active user session without caching infrastructure",
+      "default": "Client-side in-memory caching and request debouncing will be implemented to stay within free-tier quotas; if limits are hit, the app degrades gracefully by showing cached or partial data"
+    },
+    {
+      "assumption": "The lead differentiator selected is Risk Surface Visualization (not Strategy Attribution, Whale Playbook, or Comparative Benchmarking)",
+      "default": "Risk Surface Visualization is chosen as the single most defensible differentiator based on the directive; this decision can be revisited before development begins if user research contradicts it"
+    },
+    {
+      "assumption": "ENS resolution is handled via a public ENS resolver RPC call and does not require a dedicated API key",
+      "default": "Ethereum mainnet public RPC (e.g., Cloudflare or Ankr free endpoint) will be used for ENS resolution"
+    },
+    {
+      "assumption": "DeFi position decoding for v0 will use DefiLlama's protocol APIs rather than on-chain ABI decoding for the majority of protocols",
+      "default": "DefiLlama position endpoints cover the target protocols; where gaps exist, raw on-chain reads via public RPC will supplement"
+    },
+    {
+      "assumption": "Spam/scam token filtering relies on a community-maintained blocklist (e.g., DefiLlama token list or Trust Wallet asset list) rather than a custom ML classifier",
+      "default": "A trusted public token allowlist will be fetched at load time; tokens not on the list with zero verified contract interactions will be hidden by default with a toggle to show all"
+    },
+    {
+      "assumption": "Historical balance chart data is available through DefiLlama or Etherscan free-tier endpoints for at least 90-day history",
+      "default": "If historical data is unavailable for a chain, the chart will display a flat line with a 'history unavailable' label rather than blocking the portfolio view"
+    },
+    {
+      "assumption": "One-click revoke links will deep-link to revoke.cash or Etherscan's token approval manager rather than executing revoke transactions directly from the app",
+      "default": "The app remains strictly read-only; all write actions (revokes) are delegated to established external tools via deep-link"
+    }
+  ]
+}

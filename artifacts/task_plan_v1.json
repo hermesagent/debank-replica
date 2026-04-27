@@ -1,0 +1,445 @@
+{
+  "artifact_type": "task_plan",
+  "version": "1.0",
+  "title": "DeBank Replica \u2014 Single-File Static DeFi Portfolio Tracker: Implementation Task Plan",
+  "rationale": "This plan sequences all engineering, QA, and coordination work required to deliver a self-contained static HTML/CSS/JS DeBank replica within a 14-calendar-day sprint. Tasks are ordered so foundational infrastructure (wallet resolution, API client, layout scaffold) unblocks all feature modules, which in turn unblock integration, validation, and polish. The Risk Surface Visualization panel is treated as the lead differentiator and is prioritised above secondary features. Every task respects the hard constraints: no build step, no backend, free-tier APIs only, mobile-first at 375 px, $0.50 budget ceiling.",
+  "tasks": [
+    {
+      "id": "plan-task-1",
+      "task_type": "technical_design",
+      "objective": "Define and document the complete API integration strategy: select free-tier endpoints for multi-chain balances (DefiLlama, Alchemy, Etherscan/equivalent per chain), ENS resolution (Cloudflare eth.link or Alchemy), transaction history decoding, DeFi position data (Aave/Compound subgraphs, DefiLlama protocol TVL), and token approval scanning (Etherscan logs). Confirm each endpoint is publicly documented, free-tier, and within the $0.50 total-cost constraint. Produce a concise API reference table to be embedded as a comment block in the HTML file.",
+      "assigned_role": "engineering",
+      "dependency_ids": [],
+      "priority": 1,
+      "constraints": {
+        "budget_usd": 0.0,
+        "free_tier_only": true,
+        "no_undocumented_apis": true
+      },
+      "artifact_targets": [
+        "api_reference_table"
+      ]
+    },
+    {
+      "id": "plan-task-2",
+      "task_type": "technical_design",
+      "objective": "Design the single-file HTML architecture: define the top-level DOM structure (header, tab navigation, panel sections), CSS custom-property theme system targeting 375 px primary viewport, vanilla-JS module pattern (IIFE or ES module inline), state management shape (walletAddress, chainData, positions, transactions, approvals, riskMetrics), and a request-queue / timeout wrapper guaranteeing every fetch is cancelled and gracefully degraded after 300 seconds. Produce a skeleton HTML file with placeholder sections and inline style/script blocks.",
+      "assigned_role": "engineering",
+      "dependency_ids": [
+        "plan-task-1"
+      ],
+      "priority": 2,
+      "constraints": {
+        "no_build_pipeline": true,
+        "single_html_file": true,
+        "no_external_database": true,
+        "no_nodejs_required": true,
+        "sub_path_url_compatible": true
+      },
+      "artifact_targets": [
+        "html_skeleton_file"
+      ]
+    },
+    {
+      "id": "plan-task-3",
+      "task_type": "implement_feature",
+      "objective": "Implement the wallet input module: render a prominent input field accepting any raw EVM address (0x\u2026) or ENS name; resolve ENS to address via Cloudflare/Alchemy public resolver with a 10-second timeout; validate address checksum; display resolution status and errors inline; store resolved address in app state; ensure no signature or private-key field is ever rendered. Trigger a full portfolio load on successful resolution. Load time for a valid address must initiate data fetches within 1 second of input submission.",
+      "assigned_role": "engineering",
+      "dependency_ids": [
+        "plan-task-2"
+      ],
+      "priority": 3,
+      "constraints": {
+        "no_signature_required": true,
+        "no_private_key_input": true,
+        "ens_resolution_timeout_ms": 10000
+      },
+      "artifact_targets": [
+        "wallet_input_module"
+      ]
+    },
+    {
+      "id": "plan-task-4",
+      "task_type": "implement_feature",
+      "objective": "Implement the multi-chain net worth aggregator: fetch native token and ERC-20 balances across Ethereum, Arbitrum, Base, Optimism, Polygon, and BNB Chain using free-tier RPC/API endpoints; retrieve USD prices via DefiLlama or CoinGecko free tier; aggregate a single USD total and per-chain breakdown; render a summary bar chart or table; load historical balance snapshots (at least 30-day window) from available free-tier sources and render a sparkline/line chart. Entire fetch pipeline must complete or gracefully degrade within 300 seconds total.",
+      "assigned_role": "engineering",
+      "dependency_ids": [
+        "plan-task-3"
+      ],
+      "priority": 4,
+      "constraints": {
+        "chains": [
+          "ethereum",
+          "arbitrum",
+          "base",
+          "optimism",
+          "polygon",
+          "bnb_chain"
+        ],
+        "fetch_timeout_seconds": 300,
+        "graceful_degradation_on_failure": true,
+        "accuracy_margin_vs_debank": "2%"
+      },
+      "artifact_targets": [
+        "net_worth_aggregator_module"
+      ]
+    },
+    {
+      "id": "plan-task-5",
+      "task_type": "implement_feature",
+      "objective": "Implement the spam/scam token filter: maintain an inline denylist of known airdrop-spam contract addresses and heuristic rules (zero-liquidity tokens, honeypot flags, suspiciously round airdrop amounts, no reputable price feed); apply filter before rendering any token in the portfolio view; ensure legitimate low-cap tokens with a verifiable price feed pass through; provide a hidden/collapsed 'filtered tokens' disclosure so users can audit what was removed.",
+      "assigned_role": "engineering",
+      "dependency_ids": [
+        "plan-task-4"
+      ],
+      "priority": 5,
+      "constraints": {
+        "must_not_hide_legitimate_low_cap_tokens": true
+      },
+      "artifact_targets": [
+        "spam_filter_module"
+      ]
+    },
+    {
+      "id": "plan-task-6",
+      "task_type": "implement_feature",
+      "objective": "Implement the DeFi position decoder for at least 5 protocols: (1) Aave v2/v3 lending \u2014 supplied, borrowed, health factor, liquidation price; (2) Compound v2/v3 \u2014 same fields; (3) Uniswap v3 LP \u2014 position range, current in/out-of-range status, fee tier, USD value of each asset; (4) Curve LP \u2014 pool name, USD value, CRV rewards; (5) Lido \u2014 stETH/wstETH staked balance and USD value. Use public subgraphs or free-tier RPC calls. Render decoded positions in a 'Positions' panel with protocol icons, USD values, and status badges. Include staked/locked assets and vesting schedules if discoverable via free APIs.",
+      "assigned_role": "engineering",
+      "dependency_ids": [
+        "plan-task-4"
+      ],
+      "priority": 4,
+      "constraints": {
+        "minimum_protocols_decoded": 5,
+        "free_tier_apis_only": true,
+        "fetch_timeout_seconds": 300
+      },
+      "artifact_targets": [
+        "defi_position_decoder_module"
+      ]
+    },
+    {
+      "id": "plan-task-7",
+      "task_type": "implement_feature",
+      "objective": "Implement the Risk Surface Visualization panel (lead differentiator): for wallets with active lending positions compute and render (a) liquidation distance \u2014 current collateral ratio vs liquidation threshold expressed as a % buffer and USD distance; (b) top-3 protocol concentration \u2014 pie/bar showing % of total net worth locked in each protocol; (c) at least one oracle/counterparty risk flag \u2014 e.g., Chainlink dependency for Aave collateral, Curve gauge dependency, bridge counterparty for cross-chain assets. Render all three elements in a single glance panel visible above the fold on 375 px mobile. Use colour-coded severity (green/amber/red) for immediate comprehension.",
+      "assigned_role": "engineering",
+      "dependency_ids": [
+        "plan-task-6"
+      ],
+      "priority": 3,
+      "constraints": {
+        "must_show_liquidation_distance": true,
+        "must_show_top_3_protocol_concentration": true,
+        "must_show_at_least_one_oracle_counterparty_flag": true,
+        "above_fold_on_375px": true
+      },
+      "artifact_targets": [
+        "risk_surface_panel_module"
+      ]
+    },
+    {
+      "id": "plan-task-8",
+      "task_type": "implement_feature",
+      "objective": "Implement the wallet-watching transaction feed: fetch the last 10 transactions for the resolved address from Etherscan (and equivalent free-tier explorers per chain); decode each transaction into a human-readable action string (e.g., 'Swapped 2.5 ETH for 8,400 USDC on Uniswap v3', 'Supplied 1,000 USDC to Aave v3', 'Approved unlimited WBTC to 0xabc\u2026'); display timestamp, chain, gas cost, and a link to the block explorer; poll for new transactions every 30 seconds with a visual 'live' indicator; gracefully degrade if the API rate limit is hit.",
+      "assigned_role": "engineering",
+      "dependency_ids": [
+        "plan-task-3"
+      ],
+      "priority": 5,
+      "constraints": {
+        "min_transactions_displayed": 10,
+        "human_readable_descriptions_required": true,
+        "poll_interval_seconds": 30,
+        "graceful_degradation_on_rate_limit": true
+      },
+      "artifact_targets": [
+        "transaction_feed_module"
+      ]
+    },
+    {
+      "id": "plan-task-9",
+      "task_type": "implement_feature",
+      "objective": "Implement the token approval scanner: query ERC-20 Approval event logs for the resolved address via Etherscan free API across Ethereum mainnet (and optionally other chains); for each approval record the spender contract, approved amount (detect unlimited = max uint256), and block timestamp; flag approvals older than 90 days; flag unlimited approvals with a red risk badge; render results in a sortable table; provide a one-click 'Revoke on Revoke.cash' deep-link for each approval that opens the correct pre-filled URL in a new tab.",
+      "assigned_role": "engineering",
+      "dependency_ids": [
+        "plan-task-3"
+      ],
+      "priority": 6,
+      "constraints": {
+        "must_flag_unlimited_approvals": true,
+        "must_flag_approvals_older_than_90_days": true,
+        "revoke_deeplinks_must_work": true,
+        "no_signature_required": true
+      },
+      "artifact_targets": [
+        "approval_scanner_module"
+      ]
+    },
+    {
+      "id": "plan-task-10",
+      "task_type": "implement_feature",
+      "objective": "Implement responsive mobile-first layout and navigation: design a tab-bar or swipeable section navigator with sections for Overview (net worth + risk panel), Positions, Feed, Approvals, and Instructions; ensure all panels are usable and readable at 375 px width; apply progressive enhancement for desktop viewports (\u2265768 px); use a dark-mode-friendly colour palette with sufficient contrast ratios (WCAG AA); embed all styles inline; ensure no external CDN font or stylesheet is loaded (all assets self-contained).",
+      "assigned_role": "engineering",
+      "dependency_ids": [
+        "plan-task-2"
+      ],
+      "priority": 4,
+      "constraints": {
+        "primary_viewport_px": 375,
+        "no_external_assets": true,
+        "wcag_aa_contrast": true,
+        "single_html_file": true
+      },
+      "artifact_targets": [
+        "responsive_layout_css"
+      ]
+    },
+    {
+      "id": "plan-task-11",
+      "task_type": "implement_feature",
+      "objective": "Write clear in-page usage instructions accessible to non-technical DeFi users: create a dedicated 'How to Use' section (or modal) explaining (1) how to enter a wallet address or ENS name, (2) what each panel shows and how to interpret it, (3) what the Risk Surface scores mean and what actions to consider, (4) how to use the approval scanner and revoke link, (5) what spam filtering does and how to audit filtered tokens. Instructions must be readable without external documentation and written at a non-technical reading level.",
+      "assigned_role": "pm",
+      "dependency_ids": [
+        "plan-task-10"
+      ],
+      "priority": 8,
+      "constraints": {
+        "no_external_docs_required": true,
+        "non_technical_language": true
+      },
+      "artifact_targets": [
+        "in_page_instructions_content"
+      ]
+    },
+    {
+      "id": "plan-task-12",
+      "task_type": "integration",
+      "objective": "Integrate all implemented modules into the single self-contained HTML file: wire wallet resolution \u2192 data fetches \u2192 state updates \u2192 UI renders for net worth aggregator, spam filter, DeFi decoder, risk panel, transaction feed, and approval scanner; ensure the tab navigation correctly shows/hides panels; confirm the file opens correctly when served at a sub-path URL (no root-relative asset references); verify no external runtime dependencies remain (all JS and CSS inline); run a manual smoke-test against 2 benchmark wallets before handing to QA.",
+      "assigned_role": "engineering",
+      "dependency_ids": [
+        "plan-task-5",
+        "plan-task-7",
+        "plan-task-8",
+        "plan-task-9",
+        "plan-task-10",
+        "plan-task-11"
+      ],
+      "priority": 7,
+      "constraints": {
+        "single_html_file": true,
+        "sub_path_url_compatible": true,
+        "no_external_runtime_deps": true
+      },
+      "artifact_targets": [
+        "integrated_html_file"
+      ]
+    },
+    {
+      "id": "plan-task-13",
+      "task_type": "write_tests",
+      "objective": "Define and document the QA test matrix: (1) net worth accuracy \u2014 load 5 benchmark wallets and compare USD totals and per-chain breakdowns against DeBank's displayed values, accepting \u22642% deviation; (2) spam filter \u2014 verify known spam contracts are hidden and known legitimate low-cap tokens remain visible; (3) DeFi decoder \u2014 verify at least 5 protocols decode correctly against a wallet with known positions; (4) risk panel \u2014 verify liquidation distance, top-3 concentration, and oracle flag render for a wallet with active Aave positions; (5) approval scanner \u2014 verify unlimited and >90-day approvals are flagged with working revoke links; (6) transaction feed \u2014 verify last 10 txns display with human-readable descriptions; (7) 5-second load gate \u2014 time address-to-populated-view on a throttled mobile connection. Document pass/fail criteria for each check.",
+      "assigned_role": "qa",
+      "dependency_ids": [
+        "plan-task-12"
+      ],
+      "priority": 8,
+      "constraints": {
+        "benchmark_wallets_count": 5,
+        "net_worth_accuracy_margin": "2%",
+        "load_time_seconds": 5
+      },
+      "artifact_targets": [
+        "qa_test_matrix"
+      ]
+    },
+    {
+      "id": "plan-task-14",
+      "task_type": "execute_tests",
+      "objective": "Execute the full QA test matrix against the integrated HTML file: run all 7 test categories defined in plan-task-13, record pass/fail results with screenshots or logs for each benchmark wallet, document any deviations exceeding acceptance thresholds, and produce a structured defect list with severity ratings (critical/major/minor) for engineering to action before final delivery.",
+      "assigned_role": "qa",
+      "dependency_ids": [
+        "plan-task-13"
+      ],
+      "priority": 9,
+      "constraints": {
+        "must_test_on_375px_viewport": true,
+        "must_test_sub_path_url": true
+      },
+      "artifact_targets": [
+        "qa_results_report",
+        "defect_list"
+      ]
+    },
+    {
+      "id": "plan-task-15",
+      "task_type": "bug_fix_and_polish",
+      "objective": "Triage and resolve all critical and major defects identified in QA: fix net worth calculation deviations exceeding 2%, resolve any broken DeFi decoder outputs, correct approval scanner false negatives, repair risk panel rendering failures, fix any sub-path URL asset reference issues, and ensure the 5-second mobile load gate is met. After fixes, re-run the affected QA checks to confirm resolution. Apply final UI polish: consistent spacing, loading skeletons during fetches, error banners with user-friendly messages on API failures.",
+      "assigned_role": "engineering",
+      "dependency_ids": [
+        "plan-task-14"
+      ],
+      "priority": 10,
+      "constraints": {
+        "no_regression_on_passing_checks": true,
+        "single_html_file": true
+      },
+      "artifact_targets": [
+        "patched_html_file"
+      ]
+    },
+    {
+      "id": "plan-task-16",
+      "task_type": "final_review_and_sign_off",
+      "objective": "Conduct final PM sign-off review: verify the delivered single HTML file satisfies all success criteria (net worth accuracy, spam filter, 5-protocol decoding, risk panel completeness, transaction feed, approval scanner with revoke links, mobile 375 px usability, sub-path URL compatibility, in-page instructions, no build step required, no signatures or private keys requested, total API cost within free-tier limits); confirm hard deadline compliance; approve the artifact for delivery and archive the final file with a version label.",
+      "assigned_role": "pm",
+      "dependency_ids": [
+        "plan-task-15"
+      ],
+      "priority": 11,
+      "constraints": {
+        "hard_deadline_days": 14,
+        "budget_ceiling_usd": 0.5
+      },
+      "artifact_targets": [
+        "final_deliverable_html_file",
+        "sign_off_memo"
+      ]
+    },
+    {
+      "id": "plan-task-17",
+      "task_type": "coordination",
+      "objective": "Coordinate the overall sprint: set up a shared task tracker (simple markdown checklist or linear board) mapping plan tasks to calendar days within the 14-day window; assign day-by-day milestones (Day 1-2: design + scaffold, Day 3-5: core data + wallet, Day 6-8: DeFi decoder + risk panel, Day 9-10: feed + approvals + layout, Day 11-12: integration, Day 13: QA, Day 14: fixes + sign-off); flag blockers daily; ensure API key provisioning for Etherscan, Alchemy free tier, and any other required services is completed before Day 3; track API usage against free-tier quotas throughout the sprint.",
+      "assigned_role": "coordinator",
+      "dependency_ids": [
+        "plan-task-1"
+      ],
+      "priority": 2,
+      "constraints": {
+        "sprint_length_days": 14,
+        "single_developer": true,
+        "budget_ceiling_usd": 0.5
+      },
+      "artifact_targets": [
+        "sprint_tracker",
+        "api_key_checklist"
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "from_id": "plan-task-1",
+      "to_id": "plan-task-2",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-1",
+      "to_id": "plan-task-17",
+      "type": "informs"
+    },
+    {
+      "from_id": "plan-task-2",
+      "to_id": "plan-task-3",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-2",
+      "to_id": "plan-task-10",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-3",
+      "to_id": "plan-task-4",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-3",
+      "to_id": "plan-task-8",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-3",
+      "to_id": "plan-task-9",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-4",
+      "to_id": "plan-task-5",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-4",
+      "to_id": "plan-task-6",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-6",
+      "to_id": "plan-task-7",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-5",
+      "to_id": "plan-task-12",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-7",
+      "to_id": "plan-task-12",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-8",
+      "to_id": "plan-task-12",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-9",
+      "to_id": "plan-task-12",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-10",
+      "to_id": "plan-task-11",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-10",
+      "to_id": "plan-task-12",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-11",
+      "to_id": "plan-task-12",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-12",
+      "to_id": "plan-task-13",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-13",
+      "to_id": "plan-task-14",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-14",
+      "to_id": "plan-task-15",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-15",
+      "to_id": "plan-task-16",
+      "type": "blocks"
+    },
+    {
+      "from_id": "plan-task-17",
+      "to_id": "plan-task-12",
+      "type": "informs"
+    },
+    {
+      "from_id": "plan-task-17",
+      "to_id": "plan-task-16",
+      "type": "informs"
+    }
+  ]
+}
